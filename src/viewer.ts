@@ -5,8 +5,10 @@ import {
 	type FormattedMarkdown,
 	type Heading,
 	highlightSourceLine,
+	listSourceHeadings,
 	prepareFormattedContent,
 	renderMarkdown,
+	type SourceHeading,
 } from "./markdown";
 import { extensionUrl, readPreference, writePreference } from "./platform";
 
@@ -119,13 +121,74 @@ type CodeSection = {
 	collapsed: boolean;
 	end: number;
 	start: number;
+	text: string;
 };
+
+type FenceMarker = "`" | "~";
+
+type OpenFence = {
+	language: string;
+	length: number;
+	marker: FenceMarker;
+};
+
+function readFenceLine(
+	line: string,
+): { length: number; marker: FenceMarker; rest: string } | null {
+	const match = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
+	if (!match?.[2] || match[3] === undefined) return null;
+	const marker: FenceMarker = match[2].startsWith("`") ? "`" : "~";
+	if (marker === "`" && match[3].includes("`")) return null;
+	return { length: match[2].length, marker, rest: match[3] };
+}
+
+function fenceLanguage(rest: string): string {
+	return /^([\w+-]+)/.exec(rest.trim())?.[1] || "plaintext";
+}
+
+function nextFence(open: OpenFence | null, line: string): OpenFence | null {
+	const fence = readFenceLine(line);
+	if (!fence) return open;
+	if (!open) {
+		return {
+			language: fenceLanguage(fence.rest),
+			length: fence.length,
+			marker: fence.marker,
+		};
+	}
+	const closes =
+		fence.marker === open.marker &&
+		fence.length >= open.length &&
+		/^[ \t]*$/.test(fence.rest);
+	return closes ? null : open;
+}
+
+function scrollToLocationHash(): void {
+	const hash = window.location.hash;
+	if (hash.length < 2) return;
+	let id: string;
+	try {
+		id = decodeURIComponent(hash.slice(1));
+	} catch {
+		return;
+	}
+	const scroll = () => {
+		document.getElementById(id)?.scrollIntoView();
+	};
+	scroll();
+	window.requestAnimationFrame?.(() => {
+		window.requestAnimationFrame?.(scroll);
+	});
+}
 
 function buildCodeView(container: HTMLElement, raw: string): void {
 	const lines = getSourceLines(raw);
 	const rows: HTMLElement[] = [];
 	const sections: CodeSection[] = [];
-	let fenceLanguage: string | null = null;
+	const headingByLine = new Map<number, SourceHeading>(
+		listSourceHeadings(raw).map((heading) => [heading.line, heading]),
+	);
+	let openFence: OpenFence | null = null;
 
 	lines.forEach((line, index) => {
 		const row = document.createElement("div");
@@ -135,13 +198,13 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 		const gutter = document.createElement("span");
 		gutter.className = "mm-source-gutter";
 
-		const heading =
-			fenceLanguage === null ? /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line) : null;
-		if (heading) {
+		const sourceHeading = headingByLine.get(index + 1);
+		if (sourceHeading) {
+			const label = sourceHeading.text.trim() || "section";
 			const toggle = document.createElement("button");
 			toggle.type = "button";
 			toggle.className = "mm-fold-toggle";
-			toggle.setAttribute("aria-label", `Collapse ${heading[2]}`);
+			toggle.setAttribute("aria-label", `Collapse ${label}`);
 			toggle.setAttribute("aria-expanded", "true");
 			toggle.innerHTML = chevronDownIcon;
 			gutter.append(toggle);
@@ -150,8 +213,9 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 				collapsed: false,
 				end: lines.length,
 				start: index,
+				text: label,
 			});
-			row.dataset.headingDepth = String(heading[1].length);
+			row.dataset.headingDepth = String(sourceHeading.depth);
 		}
 
 		const number = document.createElement("span");
@@ -162,14 +226,11 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 		const code = document.createElement("code");
 		code.className = "mm-source-code";
 
-		const fence = /^\s*(`{3,}|~{3,})\s*([\w+-]+)?/.exec(line);
 		code.innerHTML = highlightSourceLine(
 			line || " ",
-			fenceLanguage ?? "markdown",
+			openFence?.language ?? "markdown",
 		);
-		if (fence) {
-			fenceLanguage = fenceLanguage === null ? fence[2] || "plaintext" : null;
-		}
+		openFence = nextFence(openFence, line);
 
 		row.append(gutter, code);
 		rows.push(row);
@@ -197,12 +258,9 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 		sections.forEach((section) => {
 			section.button.classList.toggle("mm-collapsed", section.collapsed);
 			section.button.setAttribute("aria-expanded", String(!section.collapsed));
-			const headingText =
-				rows[section.start]?.querySelector(".mm-source-code")?.textContent ??
-				"section";
 			section.button.setAttribute(
 				"aria-label",
-				`${section.collapsed ? "Expand" : "Collapse"} ${headingText.replace(/^#+\s*/, "")}`,
+				`${section.collapsed ? "Expand" : "Collapse"} ${section.text}`,
 			);
 		});
 	};
@@ -266,6 +324,11 @@ export async function createViewer(raw: string): Promise<void> {
 	const stylesheet = document.createElement("link");
 	stylesheet.rel = "stylesheet";
 	stylesheet.href = extensionUrl("content.css");
+	stylesheet.addEventListener("load", () => {
+		window.requestAnimationFrame?.(() => {
+			scrollToLocationHash();
+		});
+	});
 	head.append(stylesheet);
 
 	const root = document.createElement("div");
@@ -293,6 +356,7 @@ export async function createViewer(raw: string): Promise<void> {
 	renderToc(root, previewDetails);
 	tocOpen = previewDetails.headings.length > 0;
 	setView(root, currentView, tocOpen);
+	scrollToLocationHash();
 
 	root
 		.querySelectorAll<HTMLButtonElement>(".mm-view-button")

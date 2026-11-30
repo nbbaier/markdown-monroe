@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/common";
-import { marked } from "marked";
+import { lexer, marked, type Token, type Tokens } from "marked";
 import { isMap, parseDocument, stringify } from "yaml";
 
 export type Heading = {
@@ -17,6 +17,12 @@ export type CodeBlock = {
 export type FormattedMarkdown = {
 	headings: Heading[];
 	codeBlocks: CodeBlock[];
+};
+
+export type SourceHeading = {
+	depth: number;
+	line: number;
+	text: string;
 };
 
 const SAFE_MARKDOWN_OPTIONS = {
@@ -71,6 +77,78 @@ function formatFrontmatter(raw: string): { body: string; html: string } {
 	} catch {
 		return { body: raw, html: "" };
 	}
+}
+
+function appendSourceHeading(
+	source: string,
+	token: Token,
+	start: number,
+	headings: SourceHeading[],
+): void {
+	const line = source.slice(0, start).split("\n").length;
+	if (token.type === "heading") {
+		const heading = token as Tokens.Heading;
+		headings.push({ depth: heading.depth, line, text: heading.text });
+		return;
+	}
+	if (token.type !== "html") return;
+	for (const [index, htmlLine] of (token.raw ?? "").split("\n").entries()) {
+		const match = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(htmlLine);
+		if (!match?.[1] || match[2] === undefined) continue;
+		const text = match[2].replace(/<[^>]+>/g, "").trim() || "Section";
+		headings.push({
+			depth: Number(match[1]),
+			line: line + index,
+			text,
+		});
+	}
+}
+
+function collectSourceHeadings(
+	source: string,
+	tokens: Token[],
+	origin: number,
+): SourceHeading[] {
+	const headings: SourceHeading[] = [];
+	let cursor = origin;
+	for (const token of tokens) {
+		const rawText = token.raw ?? "";
+		const foundAt = rawText ? source.indexOf(rawText, cursor) : cursor;
+		const start = foundAt >= 0 ? foundAt : cursor;
+		appendSourceHeading(source, token, start, headings);
+		if (token.type === "list") {
+			const list = token as Tokens.List;
+			let itemCursor = start;
+			for (const item of list.items) {
+				const itemAt = item.raw
+					? source.indexOf(item.raw, itemCursor)
+					: itemCursor;
+				const itemStart = itemAt >= 0 ? itemAt : itemCursor;
+				headings.push(...collectSourceHeadings(source, item.tokens, itemStart));
+				itemCursor = itemStart + (item.raw?.length ?? 0);
+			}
+		} else if (
+			token.type !== "heading" &&
+			token.type !== "html" &&
+			"tokens" in token &&
+			Array.isArray(token.tokens)
+		) {
+			headings.push(
+				...collectSourceHeadings(source, token.tokens as Token[], start),
+			);
+		}
+		cursor = start + rawText.length;
+	}
+	return headings;
+}
+
+export function listSourceHeadings(raw: string): SourceHeading[] {
+	const { body } = formatFrontmatter(raw);
+	const prefixLength = raw.endsWith(body) ? raw.length - body.length : 0;
+	const lineOffset = raw.slice(0, prefixLength).split("\n").length - 1;
+	return collectSourceHeadings(body, lexer(body, { gfm: true }), 0).map(
+		(heading) => ({ ...heading, line: heading.line + lineOffset }),
+	);
 }
 
 export function renderMarkdown(raw: string): string {
@@ -150,7 +228,7 @@ export function prepareFormattedContent(
 			const baseId = slugify(text);
 			const count = usedIds.get(baseId) ?? 0;
 			usedIds.set(baseId, count + 1);
-			const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+			const id = count === 0 ? baseId : `${baseId}-${count}`;
 			heading.id = id;
 			headings.push({ depth: Number(heading.tagName.slice(1)), id, text });
 		});
