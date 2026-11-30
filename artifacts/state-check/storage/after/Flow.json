@@ -1,0 +1,17 @@
+{
+	"id": "storageSettlement",
+	"initial": "pending",
+	"states": {
+		"pending": {
+			"on": {
+				"CALLBACK_OK": { "target": "saved" },
+				"CALLBACK_ERROR": { "target": "failed", "actions": "markFailed" },
+				"CALLBACK_THROW": { "target": "failed", "actions": "clearHung" },
+				"PROMISE_OK": { "target": "saved" },
+				"PROMISE_FAIL": { "target": "failed", "actions": "markFailed" }
+			}
+		},
+		"saved": { "type": "final" },
+		"failed": { "type": "final" }
+	}
+}

@@ -1,0 +1,12 @@
+{
+	"id": "headingIdentity",
+	"initial": "counting",
+	"states": {
+		"counting": {
+			"on": {
+				"NEXT": { "guard": "canTake", "actions": "assignOrdinal" },
+				"STAY": {}
+			}
+		}
+	}
+}

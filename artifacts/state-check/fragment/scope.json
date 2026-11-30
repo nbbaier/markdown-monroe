@@ -1,0 +1,6 @@
+{
+	"bounds": { "fragments": ["none", "section"] },
+	"assumptions": [
+		"The page opens with a fragment before the viewer replaces the document and assigns heading ids."
+	]
+}

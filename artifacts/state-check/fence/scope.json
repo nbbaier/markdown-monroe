@@ -1,0 +1,7 @@
+{
+	"bounds": { "fenceMarkers": ["backtick", "tilde"] },
+	"assumptions": [
+		"One code-view build, one fence open at a time.",
+		"ALIEN means a fence line that CommonMark does not treat as closing the open fence."
+	]
+}

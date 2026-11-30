@@ -1,0 +1,10 @@
+{
+	"bounds": {
+		"views": ["preview", "code", "raw"],
+		"outline": ["open", "closed"]
+	},
+	"assumptions": [
+		"One reader. Clicks are synchronous, so a second click starts only after the first transition finishes.",
+		"Outline memory across Code and Raw is intentional."
+	]
+}

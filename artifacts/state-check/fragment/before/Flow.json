@@ -1,0 +1,13 @@
+{
+	"id": "fragmentRestore",
+	"initial": "loading",
+	"states": {
+		"loading": {
+			"on": {
+				"OPEN_HASH": { "actions": "rememberHash" },
+				"MOUNT": { "target": "ready" }
+			}
+		},
+		"ready": { "type": "final" }
+	}
+}

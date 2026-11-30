@@ -1,0 +1,15 @@
+{
+	"id": "readingSurface",
+	"initial": "showing",
+	"states": {
+		"showing": {
+			"on": {
+				"SHOW_CODE": { "actions": "showCode" },
+				"SHOW_RAW": { "actions": "showRaw" },
+				"SHOW_PREVIEW": { "actions": "showPreview" },
+				"TOGGLE_OUTLINE": { "actions": "toggleOutline" },
+				"CLOSE_OUTLINE": { "actions": "closeOutline" }
+			}
+		}
+	}
+}

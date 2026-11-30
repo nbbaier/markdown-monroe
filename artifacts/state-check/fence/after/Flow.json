@@ -1,0 +1,19 @@
+{
+	"id": "fenceTracker",
+	"initial": "closed",
+	"states": {
+		"closed": {
+			"on": {
+				"OPEN": { "target": "inFence", "actions": "openFence" },
+				"HEADING": { "guard": "stillClosed" }
+			}
+		},
+		"inFence": {
+			"on": {
+				"ALIEN": {},
+				"CLOSE": { "target": "closed", "actions": "goodClose" },
+				"HEADING": {}
+			}
+		}
+	}
+}

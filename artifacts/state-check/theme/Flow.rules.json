@@ -1,0 +1,98 @@
+{
+	"context": {
+		"displayed": ["auto", "light", "dark"],
+		"stored": ["auto", "light", "dark"],
+		"oldest": ["none", "auto", "light", "dark"],
+		"newest": ["none", "auto", "light", "dark"],
+		"queued": { "min": 0, "max": 2 }
+	},
+	"init": {
+		"displayed": "dark",
+		"stored": "dark",
+		"oldest": "none",
+		"newest": "none",
+		"queued": 0
+	},
+	"guards": {
+		"canOverlap": "queued < 2",
+		"onlyOldest": "newest == 'none' && oldest != 'none'",
+		"hasNewest": "newest != 'none' && oldest != 'none'"
+	},
+	"actions": {
+		"selectFirst": {
+			"displayed": "event.value",
+			"oldest": "event.value",
+			"newest": "'none'",
+			"queued": "1"
+		},
+		"selectOverlap": {
+			"displayed": "event.value",
+			"newest": "event.value",
+			"queued": "2"
+		},
+		"selectPending": {
+			"displayed": "event.value",
+			"newest": "event.value",
+			"queued": "1"
+		},
+		"finishOnly": {
+			"stored": "oldest",
+			"oldest": "'none'",
+			"newest": "'none'",
+			"queued": "0"
+		},
+		"rotateOldest": {
+			"stored": "oldest",
+			"oldest": "newest",
+			"newest": "'none'",
+			"queued": "1"
+		},
+		"finishNewest": {
+			"stored": "newest",
+			"newest": "'none'",
+			"queued": "1"
+		}
+	},
+	"events": {
+		"SELECT": {
+			"payloads": [
+				{ "value": "light" },
+				{ "value": "dark" },
+				{ "value": "auto" }
+			]
+		}
+	},
+	"citations": {
+		"selectFirst": "src/viewer.ts:338-342",
+		"selectOverlap": "src/viewer.ts:338-342",
+		"selectPending": "src/platform.ts:93-101",
+		"finishOnly": "src/platform.ts:70-74",
+		"rotateOldest": "src/platform.ts:70-74",
+		"finishNewest": "src/viewer.ts:342",
+		"canOverlap": "src/viewer.ts:338-342",
+		"onlyOldest": "src/platform.ts:57-78",
+		"hasNewest": "src/platform.ts:57-78"
+	},
+	"rules": [
+		{
+			"id": "IdleThemeAgrees",
+			"kind": "never",
+			"description": "When no theme write is in flight, the stored theme is the theme on screen.",
+			"when": "in('idle') && stored != displayed"
+		},
+		{
+			"id": "StartsAgreed",
+			"kind": "initially",
+			"then": "in('idle') && stored == displayed"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"Caller count: one viewer and two overlapping theme writes.",
+		"This model assumes each issued write eventually succeeds. A denied write is the storage settlement machine, and the page may keep the new theme for the session.",
+		"At most two writes are in flight in the unfixed machine."
+	]
+}
