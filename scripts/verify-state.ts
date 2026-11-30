@@ -1,0 +1,225 @@
+import { JSDOM } from "jsdom";
+
+function assert(condition: unknown, message: string): asserts condition {
+	if (!condition) throw new Error(message);
+}
+
+const browserWindow = new JSDOM("", {
+	url: "http://localhost:4174/markdown.md",
+}).window;
+Object.defineProperty(globalThis, "window", {
+	configurable: true,
+	value: browserWindow,
+});
+Object.defineProperty(globalThis, "document", {
+	configurable: true,
+	value: browserWindow.document,
+});
+for (const name of [
+	"HTMLAnchorElement",
+	"HTMLButtonElement",
+	"HTMLElement",
+	"HTMLHeadingElement",
+	"HTMLPreElement",
+	"HTMLSelectElement",
+]) {
+	Object.defineProperty(globalThis, name, {
+		configurable: true,
+		value: (browserWindow as unknown as Record<string, unknown>)[name],
+	});
+}
+
+type PendingWrite = { finish: () => void; value: unknown };
+const pendingWrites: PendingWrite[] = [];
+const storedPreferences: Record<string, unknown> = {
+	"markdown-monroe-theme": "dark",
+};
+let readMode: "normal" | "missing-items" | "last-error" = "normal";
+const runtime: { lastError?: { message: string } } = {};
+
+Object.defineProperty(globalThis, "chrome", {
+	configurable: true,
+	value: {
+		runtime: {
+			getURL: (path: string) => path,
+			get lastError() {
+				return runtime.lastError;
+			},
+		},
+		storage: {
+			local: {
+				get: (
+					defaults: Record<string, unknown>,
+					callback?: (items?: Record<string, unknown>) => void,
+				) => {
+					if (readMode === "missing-items") {
+						queueMicrotask(() => callback?.(undefined));
+						return undefined;
+					}
+					if (readMode === "last-error") {
+						queueMicrotask(() => {
+							runtime.lastError = { message: "Storage read failed" };
+							callback?.({ "markdown-monroe-theme": "dark" });
+							runtime.lastError = undefined;
+						});
+						return undefined;
+					}
+					const items = { ...defaults, ...storedPreferences };
+					callback?.(items);
+					return Promise.resolve(items);
+				},
+				set: (items: Record<string, unknown>, callback?: () => void) =>
+					new Promise<void>((resolve) => {
+						pendingWrites.push({
+							value: items["markdown-monroe-theme"],
+							finish: () => {
+								Object.assign(storedPreferences, items);
+								callback?.();
+								resolve();
+							},
+						});
+					}),
+			},
+		},
+	},
+});
+
+const { prepareFormattedContent, renderMarkdown } = await import(
+	"../src/markdown"
+);
+const { createViewer } = await import("../src/viewer");
+
+function headingIds(raw: string): string[] {
+	const container = document.createElement("article");
+	container.innerHTML = renderMarkdown(raw);
+	return prepareFormattedContent(container).headings.map(
+		(heading) => heading.id,
+	);
+}
+
+function foldLines(): number[] {
+	return [
+		...document.querySelectorAll<HTMLButtonElement>("#mm-code .mm-fold-toggle"),
+	].map((button) =>
+		Number(button.closest<HTMLElement>(".mm-source-line")?.dataset.line),
+	);
+}
+
+async function show(raw: string): Promise<void> {
+	await createViewer(raw);
+}
+
+assert(
+	JSON.stringify(headingIds("# Same\n\n# Same\n\n# Same\n")) ===
+		JSON.stringify(["same", "same-1", "same-2"]),
+	"Duplicate heading anchors skipped the -1 suffix",
+);
+
+await show("```js\nstill code\n~~~\n# Not a heading\n```\n\n# Real\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([7]),
+	"A tilde fence closed a backtick fence and folded the line inside it",
+);
+const insideFence = document.querySelector<HTMLElement>(
+	'#mm-code .mm-source-line[data-line="4"] .mm-source-code',
+);
+assert(
+	insideFence && !insideFence.querySelector(".hljs-section"),
+	"A line still inside a fence was highlighted as a Markdown heading",
+);
+
+await show("````js\n```\n# Inside\n````\n\n# After\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([6]),
+	"A shorter fence closed the code block and folded a line inside it",
+);
+
+await show("  # Indented\n\nbody\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([1]),
+	"An indented ATX heading was in the outline but not foldable",
+);
+
+await show("Setext title\n============\n\nbody\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([1]),
+	"A setext heading was in the outline but not foldable",
+);
+
+await show("> # Quoted\n\n# After\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([1, 3]),
+	"A blockquote heading was in the outline but not foldable",
+);
+
+await show("<h2>Html heading</h2>\n\n# Real\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([1, 3]),
+	"A raw HTML heading was in the outline but not foldable",
+);
+
+await show("---\ntitle: T\n---\n\n# After frontmatter\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([5]),
+	"Frontmatter was treated as a foldable heading, or the body heading was missed",
+);
+
+const scrolled: string[] = [];
+browserWindow.HTMLElement.prototype.scrollIntoView = function scrollIntoView(
+	this: HTMLElement,
+) {
+	scrolled.push(this.id);
+};
+browserWindow.location.hash = "#real";
+await show("# Real\n");
+assert(
+	scrolled.includes("real"),
+	"Reloading a heading link did not scroll to that heading",
+);
+
+await show("# Theme\n");
+const themeSelect = document.querySelector<HTMLSelectElement>("#mm-theme");
+assert(themeSelect, "Theme selector is missing");
+themeSelect.value = "light";
+themeSelect.dispatchEvent(new browserWindow.Event("change", { bubbles: true }));
+themeSelect.value = "dark";
+themeSelect.dispatchEvent(new browserWindow.Event("change", { bubbles: true }));
+for (let attempt = 0; attempt < 6; attempt++) {
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const write = pendingWrites.pop();
+	if (!write) break;
+	write.finish();
+}
+assert(
+	storedPreferences["markdown-monroe-theme"] === "dark",
+	"An earlier theme write finished last and replaced the latest selection",
+);
+assert(
+	document.querySelector("#mm-root")?.getAttribute("data-theme") === "dark",
+	"The page theme did not stay on the latest selection",
+);
+
+readMode = "missing-items";
+const missingItems = await Promise.race([
+	show("# Stored\n").then(() => "mounted"),
+	new Promise((resolve) => setTimeout(() => resolve("timeout"), 100)),
+]);
+assert(
+	missingItems === "mounted",
+	"A storage callback without a payload left the viewer uninitialized",
+);
+assert(
+	document.querySelector("#mm-root")?.getAttribute("data-theme") === "auto",
+	"A failed preference read did not fall back to Auto",
+);
+
+readMode = "last-error";
+await show("# Stored\n");
+assert(
+	document.querySelector("#mm-root")?.getAttribute("data-theme") === "auto",
+	"A storage error callback was treated as a successful theme read",
+);
+
+console.log(
+	"State regressions: heading anchors, fence folds, fragment restore, theme write order, and storage errors: PASS",
+);
