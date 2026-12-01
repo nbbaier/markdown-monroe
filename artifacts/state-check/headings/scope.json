@@ -1,0 +1,6 @@
+{
+	"bounds": { "duplicateHeadings": 3 },
+	"assumptions": [
+		"One slug allocator. Each NEXT is another heading with the same slug."
+	]
+}

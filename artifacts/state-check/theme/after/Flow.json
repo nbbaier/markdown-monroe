@@ -1,0 +1,20 @@
+{
+	"id": "themePreference",
+	"initial": "idle",
+	"states": {
+		"idle": {
+			"on": {
+				"SELECT": { "target": "writing", "actions": "selectFirst" }
+			}
+		},
+		"writing": {
+			"on": {
+				"SELECT": { "actions": "selectPending" },
+				"FINISH_OLDEST": [
+					{ "guard": "hasNewest", "actions": "rotateOldest" },
+					{ "guard": "onlyOldest", "target": "idle", "actions": "finishOnly" }
+				]
+			}
+		}
+	}
+}

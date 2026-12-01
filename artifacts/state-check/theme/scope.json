@@ -1,0 +1,11 @@
+{
+	"bounds": { "overlappingWrites": 2 },
+	"assumptions": [
+		"Caller count: one viewer and two overlapping theme writes.",
+		"Chromium's storage service currently runs local writes FIFO. That queue is not part of the API contract, so the model allows either write to finish first.",
+		"Writes in this model succeed. Storage denial is modeled separately."
+	],
+	"ruleDescriptions": {
+		"invariant:IdleThemeAgrees": "A finished preference update must leave storage on the theme the page is showing."
+	}
+}

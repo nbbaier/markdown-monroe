@@ -8,7 +8,7 @@
 		"build": "vite build",
 		"package": "bun run build && bun scripts/package.ts",
 		"fixtures": "bun scripts/fixture-server.ts",
-		"verify:fixtures": "bun scripts/verify-fixtures.ts",
+		"verify:fixtures": "bun scripts/verify-fixtures.ts && bun scripts/verify-state.ts",
 		"smoke:chrome": "bun scripts/chrome-smoke.ts"
 	},
 	"dependencies": {

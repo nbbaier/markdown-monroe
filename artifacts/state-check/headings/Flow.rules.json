@@ -1,0 +1,46 @@
+{
+	"context": {
+		"seen": { "min": 0, "max": 3 },
+		"suffix": { "min": 0, "max": 4 }
+	},
+	"init": { "seen": 0, "suffix": 0 },
+	"guards": {
+		"canTake": "seen < 3"
+	},
+	"actions": {
+		"assignSkipped": {
+			"suffix": "seen == 0 ? 0 : seen + 1",
+			"seen": "seen + 1"
+		},
+		"assignOrdinal": {
+			"suffix": "seen == 0 ? 0 : seen",
+			"seen": "seen + 1"
+		}
+	},
+	"citations": {
+		"canTake": "src/markdown.ts:150-153",
+		"assignSkipped": "src/markdown.ts:150-153",
+		"assignOrdinal": "src/markdown.ts:150-153"
+	},
+	"rules": [
+		{
+			"id": "SecondUsesSuffixOne",
+			"kind": "never",
+			"description": "The second heading with a slug uses the suffix 1.",
+			"when": "seen == 2 && suffix != 1"
+		},
+		{
+			"id": "ThirdUsesSuffixTwo",
+			"kind": "never",
+			"description": "The third heading with a slug uses the suffix 2.",
+			"when": "seen == 3 && suffix != 2"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"One document, one slug, at most three headings. Suffix 0 means the bare slug."
+	]
+}

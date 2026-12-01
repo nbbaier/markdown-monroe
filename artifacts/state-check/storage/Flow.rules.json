@@ -1,0 +1,39 @@
+{
+	"context": {
+		"failedOp": "bool",
+		"hung": "bool"
+	},
+	"init": { "failedOp": false, "hung": false },
+	"actions": {
+		"markFailed": { "failedOp": "true" },
+		"markHung": { "hung": "true" },
+		"clearHung": { "hung": "false" }
+	},
+	"citations": {
+		"markFailed": "src/platform.ts:42-44",
+		"markHung": "src/platform.ts:43",
+		"clearHung": "src/platform.ts:35-38"
+	},
+	"rules": [
+		{
+			"id": "ErrorIsNotSuccess",
+			"kind": "never",
+			"description": "A storage callback that reports an error must not count as a successful read or write.",
+			"when": "in('saved') && failedOp"
+		},
+		{
+			"id": "ReadDoesNotHang",
+			"kind": "never",
+			"description": "A storage callback that throws or omits its payload must not leave the preference read pending.",
+			"when": "hung"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"Caller count: one preference read. The callback and the returned promise are two completions of that same request, not two callers.",
+		"Chrome invokes the storage callback on failure and sets runtime.lastError. The payload is not a successful result in that case."
+	]
+}

@@ -1,0 +1,39 @@
+{
+	"context": {
+		"specOpen": "bool",
+		"illegal": "bool"
+	},
+	"init": { "specOpen": false, "illegal": false },
+	"guards": {
+		"stillOpen": "specOpen",
+		"stillClosed": "!specOpen"
+	},
+	"actions": {
+		"openFence": { "specOpen": "true" },
+		"goodClose": { "specOpen": "false" },
+		"markIllegal": { "illegal": "true" }
+	},
+	"citations": {
+		"stillOpen": "src/viewer.ts:165-172",
+		"stillClosed": "src/viewer.ts:138-139",
+		"openFence": "src/viewer.ts:170-171",
+		"goodClose": "src/viewer.ts:170-171",
+		"markIllegal": "src/viewer.ts:148-154"
+	},
+	"rules": [
+		{
+			"id": "NoFoldInsideFence",
+			"kind": "never",
+			"description": "A line that is still inside a fenced code block is never given a heading fold.",
+			"when": "illegal"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"Fence lengths are abstracted to one backtick fence and one tilde fence. A shorter fence or the other marker is the ALIEN event.",
+		"specOpen is the CommonMark fence, not the flag the code stores."
+	]
+}

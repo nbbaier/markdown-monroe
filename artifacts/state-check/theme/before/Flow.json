@@ -1,0 +1,21 @@
+{
+	"id": "themePreference",
+	"initial": "idle",
+	"states": {
+		"idle": {
+			"on": {
+				"SELECT": { "target": "writing", "actions": "selectFirst" }
+			}
+		},
+		"writing": {
+			"on": {
+				"SELECT": { "guard": "canOverlap", "actions": "selectOverlap" },
+				"FINISH_OLDEST": [
+					{ "guard": "hasNewest", "actions": "rotateOldest" },
+					{ "guard": "onlyOldest", "target": "idle", "actions": "finishOnly" }
+				],
+				"FINISH_NEWEST": { "guard": "hasNewest", "actions": "finishNewest" }
+			}
+		}
+	}
+}

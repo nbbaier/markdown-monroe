@@ -1,0 +1,53 @@
+{
+	"context": {
+		"view": ["preview", "code", "raw"],
+		"outline": ["open", "closed"],
+		"panel": ["shown", "hidden"]
+	},
+	"init": { "view": "preview", "outline": "open", "panel": "shown" },
+	"actions": {
+		"showCode": { "view": "'code'", "panel": "'hidden'" },
+		"showRaw": { "view": "'raw'", "panel": "'hidden'" },
+		"showPreview": {
+			"view": "'preview'",
+			"panel": "outline == 'open' ? 'shown' : 'hidden'"
+		},
+		"toggleOutline": {
+			"outline": "outline == 'open' ? 'closed' : 'open'",
+			"panel": "view == 'preview' && outline == 'closed' ? 'shown' : 'hidden'"
+		},
+		"closeOutline": {
+			"outline": "'closed'",
+			"panel": "'hidden'"
+		}
+	},
+	"citations": {
+		"showCode": "src/viewer.ts:227-233",
+		"showRaw": "src/viewer.ts:227-233",
+		"showPreview": "src/viewer.ts:230-233",
+		"toggleOutline": "src/viewer.ts:315-317",
+		"closeOutline": "src/viewer.ts:308-310"
+	},
+	"rules": [
+		{
+			"id": "PanelOnlyInPreviewWhenOpen",
+			"kind": "never",
+			"description": "The outline panel is visible only in Preview while the outline is open.",
+			"when": "panel == 'shown' && (view != 'preview' || outline != 'open')"
+		},
+		{
+			"id": "OpenPreviewShowsPanel",
+			"kind": "never",
+			"description": "Preview with the outline remembered open shows the panel.",
+			"when": "view == 'preview' && outline == 'open' && panel != 'shown'"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"Headings exist, so the outline control is enabled. The narrow-screen drawer uses the same open flag.",
+		"View switches do not clear the remembered outline. That is the behavior the fixture test locks in."
+	]
+}

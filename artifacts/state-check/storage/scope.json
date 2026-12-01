@@ -1,0 +1,7 @@
+{
+	"bounds": { "completionsPerRequest": 2 },
+	"assumptions": [
+		"One storage request. Callback and promise are the two ways that request can complete.",
+		"A missing payload throws in the current callback before the settled flag is set."
+	]
+}

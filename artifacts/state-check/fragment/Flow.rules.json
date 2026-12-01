@@ -1,0 +1,31 @@
+{
+	"context": {
+		"hash": ["none", "section"],
+		"scrolled": ["none", "section"]
+	},
+	"init": { "hash": "none", "scrolled": "none" },
+	"actions": {
+		"rememberHash": { "hash": "'section'" },
+		"scrollToHash": { "scrolled": "hash" }
+	},
+	"citations": {
+		"rememberHash": "src/viewer.ts:90",
+		"scrollToHash": "src/viewer.ts:288-295"
+	},
+	"rules": [
+		{
+			"id": "ReadyHashIsInView",
+			"kind": "never",
+			"description": "Once the viewer has assigned heading ids, a fragment that names one of them has been scrolled into view.",
+			"when": "in('ready') && hash == 'section' && scrolled != 'section'"
+		},
+		{
+			"id": "NoDeadEnds",
+			"kind": "no-dead-ends"
+		}
+	],
+	"assumptions": [
+		"The fragment is either absent or names a heading the viewer will render.",
+		"Mount is a single transition after ids exist. There is no second navigation."
+	]
+}
