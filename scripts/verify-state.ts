@@ -146,6 +146,51 @@ assert(
 	"A setext heading was in the outline but not foldable",
 );
 
+await show("> Intro\n>\n> Title\n> =====\n\n# After\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([3, 6]),
+	"A quoted setext heading was folded on the wrong line",
+);
+
+await show("- item\n\n  > Nested\n  > ---\n- two\n  # Deep\n\n# After\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([3, 6, 8]),
+	"A heading nested in a list item or quote was folded on the wrong line",
+);
+
+await show("Intro\r\nline\r\n\r\n# Two\r\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([4]),
+	"CRLF line endings moved heading folds off their headings",
+);
+
+await show("<!-- <h2>Hidden</h2> -->\n\n# Real\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([3]),
+	"A heading inside an HTML comment was folded",
+);
+
+await show("<!--\n<h2>Hidden</h2>\n-->\n<h2>Shown</h2>\n");
+assert(
+	JSON.stringify(foldLines()) === JSON.stringify([4]),
+	"A heading inside a multi-line HTML comment was folded",
+);
+
+for (const raw of [
+	"> Intro\n>\n> Title\n> =====\n\n# After\n",
+	"Intro\r\nline\r\n\r\n# Two\r\n",
+	"- item\n\n  > Nested\n  > ---\n- two\n  # Deep\n\n# After\n",
+	"# One\r\n\r\n# Two\r\n",
+	"<!-- <h2>Hidden</h2> -->\n\n# Real\n",
+	"<!--\n<h2>Hidden</h2>\n-->\n<h2>Shown</h2>\n",
+	"<textarea>\n<h2>Raw</h2>\n</textarea>\n\n# Real\n",
+]) {
+	await show(raw);
+	assert(
+		foldLines().length === headingIds(raw).length,
+		`Code view folds did not match preview headings for ${JSON.stringify(raw)}`,
+	);
+}
 await show("> # Quoted\n\n# After\n");
 assert(
 	JSON.stringify(foldLines()) === JSON.stringify([1, 3]),
@@ -221,5 +266,5 @@ assert(
 );
 
 console.log(
-	"State regressions: heading anchors, fence folds, fragment restore, theme write order, and storage errors: PASS",
+	"State regressions: heading anchors, fence folds, nested, CRLF and comment folds, fragment restore, theme write order, and storage errors: PASS",
 );

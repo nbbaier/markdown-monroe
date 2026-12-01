@@ -79,20 +79,26 @@ function formatFrontmatter(raw: string): { body: string; html: string } {
 	}
 }
 
+const NON_ELEMENT_HTML =
+	/<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<(script|style|textarea|title|template)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+
 function appendSourceHeading(
-	source: string,
 	token: Token,
-	start: number,
+	line: number,
 	headings: SourceHeading[],
 ): void {
-	const line = source.slice(0, start).split("\n").length;
 	if (token.type === "heading") {
 		const heading = token as Tokens.Heading;
 		headings.push({ depth: heading.depth, line, text: heading.text });
 		return;
 	}
 	if (token.type !== "html") return;
-	for (const [index, htmlLine] of (token.raw ?? "").split("\n").entries()) {
+	// Blank out markup whose contents never become heading elements, keeping
+	// newlines so per-line offsets still match the source.
+	const markup = (token.raw ?? "").replace(NON_ELEMENT_HTML, (hidden) =>
+		hidden.replace(/[^\n]/g, " "),
+	);
+	for (const [index, htmlLine] of markup.split("\n").entries()) {
 		const match = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(htmlLine);
 		if (!match?.[1] || match[2] === undefined) continue;
 		const text = match[2].replace(/<[^>]+>/g, "").trim() || "Section";
@@ -104,38 +110,44 @@ function appendSourceHeading(
 	}
 }
 
+function lineAt(text: string, offset: number): number {
+	return text.slice(0, offset).split("\n").length - 1;
+}
+
+// `text` is the string the tokens were lexed from. Marked strips quote markers
+// and list indentation from nested block text but keeps one line per source
+// line, so offsets in `text` map to lines relative to `firstLine`.
 function collectSourceHeadings(
-	source: string,
+	text: string,
 	tokens: Token[],
-	origin: number,
+	firstLine: number,
 ): SourceHeading[] {
 	const headings: SourceHeading[] = [];
-	let cursor = origin;
+	let cursor = 0;
 	for (const token of tokens) {
 		const rawText = token.raw ?? "";
-		const foundAt = rawText ? source.indexOf(rawText, cursor) : cursor;
+		const foundAt = rawText ? text.indexOf(rawText, cursor) : cursor;
 		const start = foundAt >= 0 ? foundAt : cursor;
-		appendSourceHeading(source, token, start, headings);
-		if (token.type === "list") {
+		const line = firstLine + lineAt(text, start);
+		appendSourceHeading(token, line, headings);
+		if (token.type === "blockquote") {
+			const quote = token as Tokens.Blockquote;
+			headings.push(...collectSourceHeadings(quote.text, quote.tokens, line));
+		} else if (token.type === "list") {
 			const list = token as Tokens.List;
 			let itemCursor = start;
 			for (const item of list.items) {
-				const itemAt = item.raw
-					? source.indexOf(item.raw, itemCursor)
-					: itemCursor;
+				const itemAt = item.raw ? text.indexOf(item.raw, itemCursor) : -1;
 				const itemStart = itemAt >= 0 ? itemAt : itemCursor;
-				headings.push(...collectSourceHeadings(source, item.tokens, itemStart));
+				headings.push(
+					...collectSourceHeadings(
+						item.text,
+						item.tokens,
+						firstLine + lineAt(text, itemStart),
+					),
+				);
 				itemCursor = itemStart + (item.raw?.length ?? 0);
 			}
-		} else if (
-			token.type !== "heading" &&
-			token.type !== "html" &&
-			"tokens" in token &&
-			Array.isArray(token.tokens)
-		) {
-			headings.push(
-				...collectSourceHeadings(source, token.tokens as Token[], start),
-			);
 		}
 		cursor = start + rawText.length;
 	}
@@ -143,11 +155,14 @@ function collectSourceHeadings(
 }
 
 export function listSourceHeadings(raw: string): SourceHeading[] {
-	const { body } = formatFrontmatter(raw);
-	const prefixLength = raw.endsWith(body) ? raw.length - body.length : 0;
-	const lineOffset = raw.slice(0, prefixLength).split("\n").length - 1;
-	return collectSourceHeadings(body, lexer(body, { gfm: true }), 0).map(
-		(heading) => ({ ...heading, line: heading.line + lineOffset }),
+	const source = raw.replace(/\r\n?/g, "\n");
+	const { body } = formatFrontmatter(source);
+	const prefixLength = source.endsWith(body) ? source.length - body.length : 0;
+	const lineOffset = source.slice(0, prefixLength).split("\n").length - 1;
+	return collectSourceHeadings(
+		body,
+		lexer(body, { gfm: true }),
+		1 + lineOffset,
 	);
 }
 
