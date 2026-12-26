@@ -1,12 +1,12 @@
 import { mkdir, rm } from "node:fs/promises";
-import { resolve } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const dist = resolve(projectRoot, "dist");
-const release = resolve(projectRoot, "release");
+const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+const dist = path.resolve(projectRoot, "dist");
+const release = path.resolve(projectRoot, "release");
 
-const manifest = Bun.file(resolve(dist, "manifest.json"));
+const manifest = Bun.file(path.resolve(dist, "manifest.json"));
 if (!(await manifest.exists())) {
 	throw new Error("dist/manifest.json is missing; run bun run build first");
 }
@@ -22,9 +22,9 @@ if (
 }
 
 await mkdir(release, { recursive: true });
-const output = resolve(
+const output = path.resolve(
 	release,
-	`markdown-monroe-v${manifestContents.version}.zip`,
+	`markdown-monroe-v${manifestContents.version}.zip`
 );
 await rm(output, { force: true });
 const result = Bun.spawnSync(["zip", "-qr", output, "."], { cwd: dist });

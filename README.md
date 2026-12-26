@@ -14,11 +14,9 @@ A clean, GitHub-style Markdown viewer for Chrome.
 
 ## Screenshots
 
-![Markdown Monroe Preview with Outline](docs/screenshots/readme-preview.jpeg)
-*Preview mode with GitHub-flavored Markdown and the document Outline.*
+![Markdown Monroe Preview with Outline](docs/screenshots/readme-preview.jpeg) _Preview mode with GitHub-flavored Markdown and the document Outline._
 
-![Markdown Monroe dark Code view](docs/screenshots/readme-code-dark.jpeg)
-*Dark Code mode with line numbers, syntax highlighting, and collapsible headings.*
+![Markdown Monroe dark Code view](docs/screenshots/readme-code-dark.jpeg) _Dark Code mode with line numbers, syntax highlighting, and collapsible headings._
 
 Markdown Monroe runs as a content script on all pages but only replaces a response when its MIME type is Markdown (`text/markdown`, `text/x-markdown`, or the corresponding `application/*` types). `text/plain` responses are replaced only when the body is a plain-text document containing recognizable Markdown syntax. Normal HTML documents are left alone.
 
@@ -48,11 +46,11 @@ Open the fixture links in Chrome and verify detection, rendered GFM, Outline nav
 
 `bun run verify:fixtures` uses JSDOM to exercise the detector and sanitizer in Bun. When headed Chrome is launched with a DevTools port, the repeatable Chrome smoke check can be run with `bun run smoke:chrome` (set `MARKDOWN_MONROE_CDP_PORT` and `MARKDOWN_MONROE_FIXTURE_ORIGIN` when they differ from `9222` and `http://127.0.0.1:4174`).
 
-## Planned Features 
+## Planned Features
 
 - Copy markdown to clipboard
 - Copy fenced copy block contents to clipboard
-- Handy keyboard shortcuts 
+- Handy keyboard shortcuts
 
 ## Notes and limitations
 
@@ -60,11 +58,11 @@ Open the fixture links in Chrome and verify detection, rendered GFM, Outline nav
 - The detector intentionally does not replace arbitrary `text/plain` paragraphs because doing so would make ordinary plain-text pages surprising. Such responses need Markdown-shaped syntax or a Markdown MIME type.
 - Markdown parsing is provided by Marked with GFM enabled. Sanitization removes raw executable/embedded HTML; intentionally unsafe or unusual raw HTML may therefore render differently from the source.
 
-
-
 ## Development
 
 Bun is the required runtime and package manager. The repository intentionally contains `bun.lock` and no npm lockfile.
+
+<!-- the check, verify, build and package scripts from package.json, run with bun -->
 
 ```sh
 bun install
@@ -74,7 +72,7 @@ bun run build
 bun run package
 ```
 
-`bun run build` creates the unpacked extension in the ignored `dist/` directory. `bun run package` rebuilds it and creates `release/markdown-monroe-vX.Y.Z.zip`; generated builds and release artifacts are not committed.
+`bun run check` type-checks and runs Ultracite, which lints with Oxlint and checks formatting with Oxfmt. `bun run fix` formats the code and applies the fixes the linter can make itself. `bun run build` creates the unpacked extension in the ignored `dist/` directory. `bun run package` rebuilds it and creates `release/markdown-monroe-vX.Y.Z.zip`; generated builds and release artifacts are not committed.
 
 For repeatable browser checks, start the local fixture server:
 
@@ -88,7 +86,6 @@ It serves the fixtures at `http://localhost:4173/`:
 - `/unsafe.md` — malformed code and unsafe HTML/URL input
 - `/plain.txt` — Markdown-shaped `text/plain` detection
 - `/ordinary.html` — ordinary HTML that must remain untouched
-
 
 ## Releases
 

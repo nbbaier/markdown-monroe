@@ -1,7 +1,7 @@
-export type MarkdownDocument = {
+export interface MarkdownDocument {
 	raw: string;
 	mimeType: string;
-};
+}
 
 const MARKDOWN_MIME_TYPES = new Set([
 	"application/markdown",
@@ -16,38 +16,34 @@ const TEXT_MIME_TYPES = new Set([
 	"application/octet-stream",
 ]);
 
-function getMimeType(): string {
-	return (document.contentType || "").split(";", 1)[0].trim().toLowerCase();
-}
+const getMimeType = (): string =>
+	(document.contentType || "").split(";", 1)[0].trim().toLowerCase();
 
-function isPlainTextDocument(): boolean {
-	const body = document.body;
+const isPlainTextDocument = (): boolean => {
+	const { body } = document;
 	return Boolean(
 		body &&
-			body.children.length === 1 &&
-			body.firstElementChild?.tagName.toLowerCase() === "pre",
+		body.children.length === 1 &&
+		body.firstElementChild?.tagName.toLowerCase() === "pre"
 	);
-}
+};
 
-function looksLikeMarkdown(raw: string): boolean {
-	return [
-		/^ {0,3}#{1,6}\s+\S/m,
-		/^ {0,3}(```|~~~)/m,
-		/^ {0,3}>\s?/m,
-		/^\s*[-+*]\s+(?:\[[ xX]\]\s+)?\S/m,
-		/^\s*\d+[.)]\s+\S/m,
-		/\[[^\]]+\]\([^\s)]+\)/,
-		/(?:^|\s)(?:\*\*|__)[^\n]+(?:\*\*|__)(?:\s|$)/,
-		/(?:^|\s)~~[^\n]+~~(?:\s|$)/,
-		/^\s*\|?.+\|.+\|?\s*$/m,
+const looksLikeMarkdown = (raw: string): boolean =>
+	[
+		/^ {0,3}#{1,6}\s+\S/mu,
+		/^ {0,3}(?:```|~~~)/mu,
+		/^ {0,3}>\s?/mu,
+		/^\s*[-+*]\s+(?:\[[ xX]\]\s+)?\S/mu,
+		/^\s*\d+[.)]\s+\S/mu,
+		/\[[^\]]+\]\([^\s)]+\)/u,
+		/(?:^|\s)(?:\*\*|__)[^\n]+(?:\*\*|__)(?:\s|$)/u,
+		/(?:^|\s)~~[^\n]+~~(?:\s|$)/u,
+		/^\s*\|?.+\|.+\|?\s*$/mu,
 	].some((pattern) => pattern.test(raw));
-}
 
-function getRawText(): string {
-	return document.body?.textContent ?? "";
-}
+const getRawText = (): string => document.body?.textContent ?? "";
 
-export function detectMarkdownDocument(): MarkdownDocument | null {
+export const detectMarkdownDocument = (): MarkdownDocument | null => {
 	if (
 		!document.body ||
 		document.documentElement.dataset.markdownMonroe === "viewer"
@@ -56,7 +52,9 @@ export function detectMarkdownDocument(): MarkdownDocument | null {
 	}
 
 	const raw = getRawText();
-	if (!raw.trim()) return null;
+	if (!raw.trim()) {
+		return null;
+	}
 
 	const mimeType = getMimeType();
 	const isMarkdownMime = MARKDOWN_MIME_TYPES.has(mimeType);
@@ -71,4 +69,4 @@ export function detectMarkdownDocument(): MarkdownDocument | null {
 	}
 
 	return null;
-}
+};

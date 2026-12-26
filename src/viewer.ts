@@ -1,15 +1,14 @@
 import chevronDownIcon from "@primer/octicons/build/svg/chevron-down-12.svg?raw";
 import listUnorderedIcon from "@primer/octicons/build/svg/list-unordered-16.svg?raw";
 import xIcon from "@primer/octicons/build/svg/x-16.svg?raw";
+
 import {
-	type FormattedMarkdown,
-	type Heading,
 	highlightSourceLine,
 	listSourceHeadings,
 	prepareFormattedContent,
 	renderMarkdown,
-	type SourceHeading,
 } from "./markdown";
+import type { FormattedMarkdown, Heading, SourceHeading } from "./markdown";
 import { extensionUrl, readPreference, writePreference } from "./platform";
 
 type ViewMode = "preview" | "code" | "raw";
@@ -17,20 +16,21 @@ export type Theme = "light" | "dark" | "auto";
 
 const THEME_KEY = "markdown-monroe-theme";
 
-function isTheme(value: string): value is Theme {
-	return value === "light" || value === "dark" || value === "auto";
-}
+const isTheme = (value: string): value is Theme =>
+	value === "light" || value === "dark" || value === "auto";
 
-function requiredElement<T extends Element>(
+const requiredElement = <T extends Element>(
 	root: ParentNode,
-	selector: string,
-): T {
+	selector: string
+): T => {
 	const element = root.querySelector<T>(selector);
-	if (!element) throw new Error(`Viewer element not found: ${selector}`);
+	if (!element) {
+		throw new Error(`Viewer element not found: ${selector}`);
+	}
 	return element;
-}
+};
 
-function createShell(root: HTMLElement): void {
+const createShell = (root: HTMLElement): void => {
 	root.innerHTML = `
     <div class="mm-viewer-frame">
       <header class="mm-toolbar" role="toolbar" aria-label="Markdown viewer controls">
@@ -78,15 +78,15 @@ function createShell(root: HTMLElement): void {
       </main>
     </div>
   `;
-}
+};
 
-function buildToc(list: HTMLOListElement, headings: Heading[]): void {
+const buildToc = (list: HTMLOListElement, headings: Heading[]): void => {
 	list.replaceChildren();
 	for (const heading of headings) {
 		const item = document.createElement("li");
 		item.style.setProperty(
 			"--mm-heading-depth",
-			String(Math.max(0, heading.depth - 1)),
+			String(Math.max(0, heading.depth - 1))
 		);
 		const link = document.createElement("a");
 		link.href = `#${heading.id}`;
@@ -94,61 +94,69 @@ function buildToc(list: HTMLOListElement, headings: Heading[]): void {
 		item.append(link);
 		list.append(item);
 	}
-}
+};
 
-function getSourceLines(raw: string): string[] {
-	const normalized = raw.replace(/\r\n?/g, "\n");
+const getSourceLines = (raw: string): string[] => {
+	const normalized = raw.replaceAll(/\r\n?/gu, "\n");
 	const lines = normalized.split("\n");
-	if (normalized.endsWith("\n")) lines.pop();
+	if (normalized.endsWith("\n")) {
+		lines.pop();
+	}
 	return lines.length > 0 ? lines : [""];
-}
+};
 
-function formatDocumentStats(raw: string): string {
+const formatDocumentStats = (raw: string): string => {
 	const lines = getSourceLines(raw);
 	const nonEmptyLines = lines.filter((line) => line.trim().length > 0).length;
 	const bytes = new TextEncoder().encode(raw).byteLength;
 	const size =
 		bytes < 1024 ? `${bytes} Bytes` : `${(bytes / 1024).toFixed(2)} KB`;
 	return `${lines.length} lines (${nonEmptyLines} loc) · ${size}`;
-}
+};
 
-function isNarrowScreen(): boolean {
-	return window.matchMedia?.("(max-width: 760px)").matches ?? false;
-}
+const isNarrowScreen = (): boolean =>
+	window.matchMedia?.("(max-width: 760px)").matches ?? false;
 
-type CodeSection = {
+interface CodeSection {
 	button: HTMLButtonElement;
 	collapsed: boolean;
 	end: number;
 	start: number;
 	text: string;
-};
+}
 
 type FenceMarker = "`" | "~";
 
-type OpenFence = {
+interface OpenFence {
 	language: string;
 	length: number;
 	marker: FenceMarker;
+}
+
+const readFenceLine = (
+	line: string
+): { length: number; marker: FenceMarker; rest: string } | null => {
+	const match = /^(?<indent> {0,3})(?<fence>`{3,}|~{3,})(?<rest>.*)$/u.exec(
+		line
+	);
+	if (!match?.[2] || match[3] === undefined) {
+		return null;
+	}
+	const marker: FenceMarker = match[2].startsWith("`") ? "`" : "~";
+	if (marker === "`" && match[3].includes("`")) {
+		return null;
+	}
+	return { length: match[2].length, marker, rest: match[3] };
 };
 
-function readFenceLine(
-	line: string,
-): { length: number; marker: FenceMarker; rest: string } | null {
-	const match = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
-	if (!match?.[2] || match[3] === undefined) return null;
-	const marker: FenceMarker = match[2].startsWith("`") ? "`" : "~";
-	if (marker === "`" && match[3].includes("`")) return null;
-	return { length: match[2].length, marker, rest: match[3] };
-}
+const fenceLanguage = (rest: string): string =>
+	/^(?<language>[\w+-]+)/u.exec(rest.trim())?.[1] || "plaintext";
 
-function fenceLanguage(rest: string): string {
-	return /^([\w+-]+)/.exec(rest.trim())?.[1] || "plaintext";
-}
-
-function nextFence(open: OpenFence | null, line: string): OpenFence | null {
+const nextFence = (open: OpenFence | null, line: string): OpenFence | null => {
 	const fence = readFenceLine(line);
-	if (!fence) return open;
+	if (!fence) {
+		return open;
+	}
 	if (!open) {
 		return {
 			language: fenceLanguage(fence.rest),
@@ -159,13 +167,15 @@ function nextFence(open: OpenFence | null, line: string): OpenFence | null {
 	const closes =
 		fence.marker === open.marker &&
 		fence.length >= open.length &&
-		/^[ \t]*$/.test(fence.rest);
+		/^[ \t]*$/u.test(fence.rest);
 	return closes ? null : open;
-}
+};
 
-function scrollToLocationHash(): void {
-	const hash = window.location.hash;
-	if (hash.length < 2) return;
+const scrollToLocationHash = (): void => {
+	const { hash } = window.location;
+	if (hash.length < 2) {
+		return;
+	}
 	let id: string;
 	try {
 		id = decodeURIComponent(hash.slice(1));
@@ -173,24 +183,26 @@ function scrollToLocationHash(): void {
 		return;
 	}
 	const scroll = () => {
+		// The id comes from the URL hash and is not a selector, so it is looked up by id instead of with querySelector.
+		// oxlint-disable-next-line unicorn/prefer-query-selector
 		document.getElementById(id)?.scrollIntoView();
 	};
 	scroll();
 	window.requestAnimationFrame?.(() => {
 		window.requestAnimationFrame?.(scroll);
 	});
-}
+};
 
-function buildCodeView(container: HTMLElement, raw: string): void {
+const buildCodeView = (container: HTMLElement, raw: string): void => {
 	const lines = getSourceLines(raw);
 	const rows: HTMLElement[] = [];
 	const sections: CodeSection[] = [];
 	const headingByLine = new Map<number, SourceHeading>(
-		listSourceHeadings(raw).map((heading) => [heading.line, heading]),
+		listSourceHeadings(raw).map((heading) => [heading.line, heading])
 	);
 	let openFence: OpenFence | null = null;
 
-	lines.forEach((line, index) => {
+	for (const [index, line] of lines.entries()) {
 		const row = document.createElement("div");
 		row.className = "mm-source-line";
 		row.dataset.line = String(index + 1);
@@ -228,59 +240,61 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 
 		code.innerHTML = highlightSourceLine(
 			line || " ",
-			openFence?.language ?? "markdown",
+			openFence?.language ?? "markdown"
 		);
 		openFence = nextFence(openFence, line);
 
 		row.append(gutter, code);
 		rows.push(row);
 		container.append(row);
-	});
+	}
 
-	sections.forEach((section, sectionIndex) => {
+	for (const [sectionIndex, section] of sections.entries()) {
 		const depth = Number(rows[section.start]?.dataset.headingDepth ?? 6);
 		const nextSection = sections.slice(sectionIndex + 1).find((candidate) => {
 			const candidateDepth = Number(
-				rows[candidate.start]?.dataset.headingDepth ?? 6,
+				rows[candidate.start]?.dataset.headingDepth ?? 6
 			);
 			return candidateDepth <= depth;
 		});
 		section.end = nextSection?.start ?? lines.length;
-	});
+	}
 
 	const renderCollapsedSections = () => {
-		rows.forEach((row, index) => {
+		for (const [index, row] of rows.entries()) {
 			row.hidden = sections.some(
 				(section) =>
-					section.collapsed && index > section.start && index < section.end,
+					section.collapsed && index > section.start && index < section.end
 			);
-		});
-		sections.forEach((section) => {
+		}
+		for (const section of sections) {
 			section.button.classList.toggle("mm-collapsed", section.collapsed);
 			section.button.setAttribute("aria-expanded", String(!section.collapsed));
 			section.button.setAttribute(
 				"aria-label",
-				`${section.collapsed ? "Expand" : "Collapse"} ${section.text}`,
+				`${section.collapsed ? "Expand" : "Collapse"} ${section.text}`
 			);
-		});
+		}
 	};
 
-	sections.forEach((section) => {
+	for (const section of sections) {
 		section.button.addEventListener("click", () => {
 			section.collapsed = !section.collapsed;
 			renderCollapsedSections();
 		});
-	});
-}
+	}
+};
 
-function setView(root: HTMLElement, mode: ViewMode, tocOpen: boolean): void {
+const setView = (root: HTMLElement, mode: ViewMode, tocOpen: boolean): void => {
 	const preview = root.querySelector<HTMLElement>("#mm-preview");
 	const code = root.querySelector<HTMLElement>("#mm-code");
 	const raw = root.querySelector<HTMLElement>("#mm-raw");
 	const toc = root.querySelector<HTMLElement>("#mm-toc");
 	const tocToggle = root.querySelector<HTMLButtonElement>("#mm-toc-toggle");
 	const tocBackdrop = root.querySelector<HTMLButtonElement>("#mm-toc-backdrop");
-	if (!preview || !code || !raw || !toc || !tocToggle || !tocBackdrop) return;
+	if (!preview || !code || !raw || !toc || !tocToggle || !tocBackdrop) {
+		return;
+	}
 
 	preview.hidden = mode !== "preview";
 	code.hidden = mode !== "code";
@@ -292,25 +306,44 @@ function setView(root: HTMLElement, mode: ViewMode, tocOpen: boolean): void {
 	tocToggle.setAttribute("aria-expanded", String(tocVisible));
 	root.classList.toggle("mm-no-toc", !tocVisible);
 	root.dataset.view = mode;
-	root
-		.querySelectorAll<HTMLButtonElement>(".mm-view-button")
-		.forEach((button) => {
-			const active = button.dataset.view === mode;
-			button.classList.toggle("mm-active", active);
-			button.setAttribute("aria-pressed", String(active));
-		});
-}
+	for (const button of root.querySelectorAll<HTMLButtonElement>(
+		".mm-view-button"
+	)) {
+		const active = button.dataset.view === mode;
+		button.classList.toggle("mm-active", active);
+		button.setAttribute("aria-pressed", String(active));
+	}
+};
 
-function renderToc(root: HTMLElement, formatted: FormattedMarkdown): void {
+const renderToc = (root: HTMLElement, formatted: FormattedMarkdown): void => {
 	const tocList = root.querySelector<HTMLOListElement>("#mm-toc-list");
 	const tocToggle = root.querySelector<HTMLButtonElement>("#mm-toc-toggle");
-	if (!tocList || !tocToggle) return;
+	if (!tocList || !tocToggle) {
+		return;
+	}
 
 	buildToc(tocList, formatted.headings);
 	tocToggle.disabled = formatted.headings.length === 0;
-}
+};
 
-export async function createViewer(raw: string): Promise<void> {
+const bindViewButtons = (
+	root: HTMLElement,
+	select: (mode: ViewMode) => void
+): void => {
+	for (const button of root.querySelectorAll<HTMLButtonElement>(
+		".mm-view-button"
+	)) {
+		button.addEventListener("click", () => {
+			const mode = button.dataset.view;
+			if (mode !== "preview" && mode !== "code" && mode !== "raw") {
+				return;
+			}
+			select(mode);
+		});
+	}
+};
+
+export const createViewer = async (raw: string): Promise<void> => {
 	const originalTitle = document.title;
 	const themePreference = await readPreference<string>(THEME_KEY, "auto");
 	const theme: Theme = isTheme(themePreference) ? themePreference : "auto";
@@ -319,7 +352,9 @@ export async function createViewer(raw: string): Promise<void> {
 	const head = document.createElement("head");
 	const body = document.createElement("body");
 	document.documentElement.replaceChildren(head, body);
-	if (originalTitle) document.title = originalTitle;
+	if (originalTitle) {
+		document.title = originalTitle;
+	}
 
 	const stylesheet = document.createElement("link");
 	stylesheet.rel = "stylesheet";
@@ -358,16 +393,10 @@ export async function createViewer(raw: string): Promise<void> {
 	setView(root, currentView, tocOpen);
 	scrollToLocationHash();
 
-	root
-		.querySelectorAll<HTMLButtonElement>(".mm-view-button")
-		.forEach((button) => {
-			button.addEventListener("click", () => {
-				const mode = button.dataset.view;
-				if (mode !== "preview" && mode !== "code" && mode !== "raw") return;
-				currentView = mode;
-				setView(root, currentView, tocOpen);
-			});
-		});
+	bindViewButtons(root, (mode) => {
+		currentView = mode;
+		setView(root, currentView, tocOpen);
+	});
 
 	const closeToc = () => {
 		tocOpen = false;
@@ -395,14 +424,17 @@ export async function createViewer(raw: string): Promise<void> {
 		});
 
 	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && currentView === "preview" && tocOpen)
+		if (event.key === "Escape" && currentView === "preview" && tocOpen) {
 			closeToc();
+		}
 	});
 
 	themeSelect.addEventListener("change", async () => {
 		const next = themeSelect.value;
-		if (!isTheme(next)) return;
+		if (!isTheme(next)) {
+			return;
+		}
 		root.dataset.theme = next;
 		await writePreference(THEME_KEY, next);
 	});
-}
+};

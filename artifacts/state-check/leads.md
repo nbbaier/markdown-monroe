@@ -33,7 +33,7 @@ Search boundary: every file under `src/` (`content.ts`, `detect.ts`, `viewer.ts`
 
 - **Lead:** `fenceLanguage` toggles on any fence-shaped line (`src/viewer.ts:165-172`) and ATX detection allows no indent and no setext (`src/viewer.ts:138-139`). Preview headings come from Marked (`src/markdown.ts:76-84`, `src/markdown.ts:140-156`).
 - **Kind:** Invalid transition; two derivations of the same phase.
-- **Evidence:** Reproduced through `createViewer`. `` ``` `` closed by `~~~`, and a longer fence closed by a shorter one, creates a fold for a line Preview does not treat as a heading. Indented ATX, setext, blockquote headings, and raw HTML headings are in the outline and not foldable.
+- **Evidence:** Reproduced through `createViewer`. ` ``` ` closed by `~~~`, and a longer fence closed by a shorter one, creates a fold for a line Preview does not treat as a heading. Indented ATX, setext, blockquote headings, and raw HTML headings are in the outline and not foldable.
 - **Close:** Finding. Fence tracker modeled and checked. The cross-check against Preview headings is a source finding the fence model does not fully express; replay covers it.
 
 ## Heading identity

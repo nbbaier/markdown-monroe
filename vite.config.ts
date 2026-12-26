@@ -1,5 +1,6 @@
-import { resolve } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vite";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -10,7 +11,7 @@ export default defineConfig({
 		emptyOutDir: true,
 		target: "es2022",
 		lib: {
-			entry: resolve(projectRoot, "src/content.ts"),
+			entry: path.resolve(projectRoot, "src/content.ts"),
 			name: "markdownMonroe",
 			formats: ["iife"],
 			fileName: () => "content.js",

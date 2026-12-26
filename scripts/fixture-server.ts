@@ -1,10 +1,10 @@
-import { resolve } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const fixtureRoot = resolve(
-	fileURLToPath(new URL("../fixtures", import.meta.url)),
+const fixtureRoot = path.resolve(
+	fileURLToPath(new URL("../fixtures", import.meta.url))
 );
-const projectRoot = resolve(fixtureRoot, "..");
+const projectRoot = path.resolve(fixtureRoot, "..");
 const port = Number(process.env.MARKDOWN_MONROE_PORT ?? 4173);
 
 const contentTypes: Record<string, string> = {
@@ -20,8 +20,10 @@ const contentTypes: Record<string, string> = {
 	"/dist/content.js": "text/javascript; charset=utf-8",
 };
 
-async function createViewerHarness(): Promise<Response> {
-	const markdown = await Bun.file(resolve(fixtureRoot, "markdown.md")).text();
+const createViewerHarness = async (): Promise<Response> => {
+	const markdown = await Bun.file(
+		path.resolve(fixtureRoot, "markdown.md")
+	).text();
 	const harnessMarkdown = markdown.endsWith("\n")
 		? markdown.slice(0, -1)
 		: markdown;
@@ -51,19 +53,22 @@ async function createViewerHarness(): Promise<Response> {
 	return new Response(html, {
 		headers: { "content-type": contentTypes["/viewer.html"] },
 	});
-}
+};
 
 const server = Bun.serve({
 	port,
 	async fetch(request) {
 		const url = new URL(request.url);
 		const pathname = url.pathname === "/" ? "/index.html" : url.pathname;
-		if (pathname === "/viewer.html") return createViewerHarness();
+		if (pathname === "/viewer.html") {
+			return createViewerHarness();
+		}
 
 		const root = pathname.startsWith("/dist/") ? projectRoot : fixtureRoot;
-		const file = Bun.file(resolve(root, pathname.slice(1)));
-		if (!(await file.exists()))
+		const file = Bun.file(path.resolve(root, pathname.slice(1)));
+		if (!(await file.exists())) {
 			return new Response("Not found", { status: 404 });
+		}
 
 		return new Response(file, {
 			headers: {
