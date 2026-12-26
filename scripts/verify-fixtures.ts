@@ -1,12 +1,17 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { JSDOM } from "jsdom";
 
 type TestGlobals = typeof globalThis & { document: Document };
 
-function assert(condition: unknown, message: string): asserts condition {
+const assert: (condition: unknown, message: string) => asserts condition = (
+	condition,
+	message
+) => {
 	if (!condition) {
 		throw new Error(message);
 	}
-}
+};
 
 const browserWindow = new JSDOM("", {
 	url: "http://localhost:4174/markdown.md",
@@ -46,7 +51,7 @@ const { prepareFormattedContent, renderMarkdown } =
 	await import("../src/markdown");
 const { marked } = await import("marked");
 
-function setFixturePage(mimeType: string, raw: string): void {
+const setFixturePage = (mimeType: string, raw: string): void => {
 	const { document } = globals;
 	document.body.replaceChildren();
 	const pre = document.createElement("pre");
@@ -57,7 +62,7 @@ function setFixturePage(mimeType: string, raw: string): void {
 		configurable: true,
 		value: mimeType,
 	});
-}
+};
 
 const markdown = await Bun.file("fixtures/markdown.md").text();
 const unsafe = await Bun.file("fixtures/unsafe.md").text();
@@ -115,7 +120,10 @@ assert(
 );
 
 const sanitized = renderMarkdown(unsafe);
-assert(!/<script\b/i.test(sanitized), "Script survived DOMPurify sanitization");
+assert(
+	!/<script\b/iu.test(sanitized),
+	"Script survived DOMPurify sanitization"
+);
 
 const frontmatterRendered = renderMarkdown(frontmatter);
 const frontmatterContainer = document.createElement("article");
@@ -171,13 +179,17 @@ assert(
 	"Malformed frontmatter was not treated as body content"
 );
 assert(
-	!/\sonerror\s*=/i.test(sanitized),
+	!/\sonerror\s*=/iu.test(sanitized),
 	"Event handler survived DOMPurify sanitization"
 );
+// The pattern and the message name the URL scheme the sanitizer has to remove, so the rule against
+// javascript: URLs can't apply to this assertion.
+// oxlint-disable eslint/no-script-url
 assert(
-	!/href=["']javascript:/i.test(sanitized),
+	!/href=["']javascript:/iu.test(sanitized),
 	"javascript: URL survived DOMPurify sanitization"
 );
+// oxlint-enable eslint/no-script-url
 
 const storedPreferences: Record<string, unknown> = {};
 Object.defineProperty(globalThis, "chrome", {
@@ -186,12 +198,11 @@ Object.defineProperty(globalThis, "chrome", {
 		runtime: { getURL: (path: string) => path },
 		storage: {
 			local: {
-				get: async (defaults: Record<string, unknown>) => ({
-					...defaults,
-					...storedPreferences,
-				}),
-				set: async (items: Record<string, unknown>) => {
+				get: (defaults: Record<string, unknown>) =>
+					Promise.resolve({ ...defaults, ...storedPreferences }),
+				set: (items: Record<string, unknown>) => {
 					Object.assign(storedPreferences, items);
+					return Promise.resolve();
 				},
 			},
 		},
@@ -226,8 +237,8 @@ assert(
 	"Viewer did not preserve the original document title"
 );
 const expectedSourceLines = markdown.endsWith("\n")
-	? markdown.replaceAll(/\r\n?/g, "\n").split("\n").length - 1
-	: markdown.replaceAll(/\r\n?/g, "\n").split("\n").length;
+	? markdown.replaceAll(/\r\n?/gu, "\n").split("\n").length - 1
+	: markdown.replaceAll(/\r\n?/gu, "\n").split("\n").length;
 assert(
 	document.querySelectorAll("#mm-code .mm-source-line").length ===
 		expectedSourceLines,
@@ -282,7 +293,7 @@ const themeSelect = document.querySelector<HTMLSelectElement>("#mm-theme");
 assert(themeSelect, "Theme selector is missing");
 themeSelect.value = "dark";
 themeSelect.dispatchEvent(new browserWindow.Event("change", { bubbles: true }));
-await new Promise((resolve) => setTimeout(resolve, 0));
+await delay(0);
 assert(
 	storedPreferences["markdown-monroe-theme"] === "dark",
 	"Theme preference was not stored"

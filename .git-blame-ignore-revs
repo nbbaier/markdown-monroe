@@ -1,0 +1,5 @@
+# Reformat-only and other noisy commits. Git skips these in blame when
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs` is set.
+#
+# chore: adopt ultracite with oxlint and oxfmt
+0529121a1d13ad85adb986818a552caff1d18382

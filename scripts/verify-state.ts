@@ -1,10 +1,15 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { JSDOM } from "jsdom";
 
-function assert(condition: unknown, message: string): asserts condition {
+const assert: (condition: unknown, message: string) => asserts condition = (
+	condition,
+	message
+) => {
 	if (!condition) {
 		throw new Error(message);
 	}
-}
+};
 
 const browserWindow = new JSDOM("", {
 	url: "http://localhost:4174/markdown.md",
@@ -42,6 +47,9 @@ const storedPreferences: Record<string, unknown> = {
 let readMode: "normal" | "missing-items" | "last-error" = "normal";
 const runtime: { lastError?: { message: string } } = {};
 
+// This double stands in for the callback form of chrome.storage, which src/platform.ts
+// supports next to its promise form, so it takes callbacks and settles them by hand.
+// oxlint-disable promise/avoid-new, promise/prefer-await-to-callbacks, node/callback-return
 Object.defineProperty(globalThis, "chrome", {
 	configurable: true,
 	value: {
@@ -88,30 +96,30 @@ Object.defineProperty(globalThis, "chrome", {
 		},
 	},
 });
+// oxlint-enable promise/avoid-new, promise/prefer-await-to-callbacks, node/callback-return
 
 const { prepareFormattedContent, renderMarkdown } =
 	await import("../src/markdown");
 const { createViewer } = await import("../src/viewer");
 
-function headingIds(raw: string): string[] {
+const headingIds = (raw: string): string[] => {
 	const container = document.createElement("article");
 	container.innerHTML = renderMarkdown(raw);
 	return prepareFormattedContent(container).headings.map(
 		(heading) => heading.id
 	);
-}
+};
 
-function foldLines(): number[] {
-	return [
+const foldLines = (): number[] =>
+	[
 		...document.querySelectorAll<HTMLButtonElement>("#mm-code .mm-fold-toggle"),
 	].map((button) =>
 		Number(button.closest<HTMLElement>(".mm-source-line")?.dataset.line)
 	);
-}
 
-async function show(raw: string): Promise<void> {
+const show = async (raw: string): Promise<void> => {
 	await createViewer(raw);
-}
+};
 
 assert(
 	JSON.stringify(headingIds("# Same\n\n# Same\n\n# Same\n")) ===
@@ -189,6 +197,8 @@ for (const raw of [
 	"<!--\n<h2>Hidden</h2>\n-->\n<h2>Shown</h2>\n",
 	"<textarea>\n<h2>Raw</h2>\n</textarea>\n\n# Real\n",
 ]) {
+	// Each document replaces the one before it, so they are shown one after another.
+	// oxlint-disable-next-line eslint/no-await-in-loop
 	await show(raw);
 	assert(
 		foldLines().length === headingIds(raw).length,
@@ -233,8 +243,10 @@ themeSelect.value = "light";
 themeSelect.dispatchEvent(new browserWindow.Event("change", { bubbles: true }));
 themeSelect.value = "dark";
 themeSelect.dispatchEvent(new browserWindow.Event("change", { bubbles: true }));
-for (let attempt = 0; attempt < 6; attempt++) {
-	await new Promise((resolve) => setTimeout(resolve, 0));
+for (let attempt = 0; attempt < 6; attempt += 1) {
+	// Finishing one write lets the page see the next one, so each pass waits for the one before.
+	// oxlint-disable-next-line eslint/no-await-in-loop
+	await delay(0);
 	const write = pendingWrites.pop();
 	if (!write) {
 		break;
@@ -246,28 +258,28 @@ assert(
 	"An earlier theme write finished last and replaced the latest selection"
 );
 assert(
-	document.querySelector("#mm-root")?.getAttribute("data-theme") === "dark",
+	document.querySelector<HTMLElement>("#mm-root")?.dataset.theme === "dark",
 	"The page theme did not stay on the latest selection"
 );
 
 readMode = "missing-items";
 const missingItems = await Promise.race([
 	show("# Stored\n").then(() => "mounted"),
-	new Promise((resolve) => setTimeout(() => resolve("timeout"), 100)),
+	delay(100).then(() => "timeout"),
 ]);
 assert(
 	missingItems === "mounted",
 	"A storage callback without a payload left the viewer uninitialized"
 );
 assert(
-	document.querySelector("#mm-root")?.getAttribute("data-theme") === "auto",
+	document.querySelector<HTMLElement>("#mm-root")?.dataset.theme === "auto",
 	"A failed preference read did not fall back to Auto"
 );
 
 readMode = "last-error";
 await show("# Stored\n");
 assert(
-	document.querySelector("#mm-root")?.getAttribute("data-theme") === "auto",
+	document.querySelector<HTMLElement>("#mm-root")?.dataset.theme === "auto",
 	"A storage error callback was treated as a successful theme read"
 );
 

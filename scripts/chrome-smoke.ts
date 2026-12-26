@@ -1,4 +1,4 @@
-export {};
+import { setTimeout as delay } from "node:timers/promises";
 
 interface PageTarget {
 	type: string;
@@ -19,17 +19,16 @@ const port = Number(process.env.MARKDOWN_MONROE_CDP_PORT ?? 9222);
 const fixtureOrigin =
 	process.env.MARKDOWN_MONROE_FIXTURE_ORIGIN ?? "http://127.0.0.1:4174";
 
-function assert(condition: unknown, message: string): asserts condition {
+const assert: (condition: unknown, message: string) => asserts condition = (
+	condition,
+	message
+) => {
 	if (!condition) {
 		throw new Error(message);
 	}
-}
+};
 
-function wait(milliseconds: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function findPageTarget(): Promise<PageTarget> {
+const findPageTarget = async (): Promise<PageTarget> => {
 	const response = await fetch(`http://127.0.0.1:${port}/json/list`);
 	assert(response.ok, `DevTools target list failed: ${response.status}`);
 	const targets = (await response.json()) as PageTarget[];
@@ -48,15 +47,23 @@ async function findPageTarget(): Promise<PageTarget> {
 		"No debuggable Chrome page target found"
 	);
 	return target;
-}
+};
 
-async function connect(webSocketUrl: string) {
+const connect = async (webSocketUrl: string) => {
 	const socket = new WebSocket(webSocketUrl);
 	const pending = new Map<number, (response: CdpResponse) => void>();
 	let nextId = 0;
 
+	// "open" and "error" are events, and only a promise built by hand can be settled from an event listener.
+	// oxlint-disable-next-line promise/avoid-new
 	await new Promise<void>((resolve, reject) => {
-		socket.addEventListener("open", () => resolve(), { once: true });
+		socket.addEventListener(
+			"open",
+			() => {
+				resolve();
+			},
+			{ once: true }
+		);
 		socket.addEventListener(
 			"error",
 			() => reject(new Error("Could not connect to Chrome DevTools")),
@@ -77,22 +84,25 @@ async function connect(webSocketUrl: string) {
 		resolve(message);
 	});
 
-	async function call(
+	const call = (
 		method: string,
 		params: Record<string, unknown> = {}
-	): Promise<CdpResponse> {
-		const id = ++nextId;
-		const response = new Promise<CdpResponse>((resolve) =>
-			pending.set(id, resolve)
-		);
+	): Promise<CdpResponse> => {
+		nextId += 1;
+		const id = nextId;
+		// The response arrives later in the "message" listener above, so this promise is settled from there.
+		// oxlint-disable-next-line promise/avoid-new
+		const response = new Promise<CdpResponse>((resolve) => {
+			pending.set(id, resolve);
+		});
 		socket.send(JSON.stringify({ id, method, params }));
 		return response;
-	}
+	};
 
-	async function evaluate<T>(
+	const evaluate = async <T>(
 		expression: string,
 		userGesture = false
-	): Promise<T> {
+	): Promise<T> => {
 		const response = await call("Runtime.evaluate", {
 			expression,
 			awaitPromise: true,
@@ -105,37 +115,40 @@ async function connect(webSocketUrl: string) {
 			response.error?.message ?? exception?.text ?? "Chrome evaluation failed"
 		);
 		return response.result?.result?.value as T;
-	}
+	};
 
 	return { call, evaluate, close: () => socket.close() };
-}
+};
 
-async function waitForPage(
+const waitForPage = async (
 	evaluate: <T>(expression: string, userGesture?: boolean) => Promise<T>
-): Promise<void> {
+): Promise<void> => {
 	const deadline = Date.now() + 7000;
+	// Each poll waits for the page state the previous one saw, so these awaits run one after another.
+	// oxlint-disable eslint/no-await-in-loop
 	while (Date.now() < deadline) {
 		const ready = await evaluate<boolean>("document.readyState === 'complete'");
 		if (ready) {
-			await wait(180);
+			await delay(180);
 			return;
 		}
-		await wait(100);
+		await delay(100);
 	}
+	// oxlint-enable eslint/no-await-in-loop
 	throw new Error("Timed out waiting for Chrome page load");
-}
+};
 
-async function navigate(
+const navigate = async (
 	call: (
 		method: string,
 		params?: Record<string, unknown>
 	) => Promise<CdpResponse>,
 	evaluate: <T>(expression: string, userGesture?: boolean) => Promise<T>,
 	path: string
-): Promise<void> {
+): Promise<void> => {
 	await call("Page.navigate", { url: `${fixtureOrigin}${path}` });
 	await waitForPage(evaluate);
-}
+};
 
 const target = await findPageTarget();
 const { webSocketDebuggerUrl } = target;
@@ -277,22 +290,25 @@ const collapsedRows = await browser.evaluate<number>(
 assert(collapsedRows > 0, "Code section folding failed");
 console.log("Chrome Code source rendering and folding: PASS");
 
+// Every pass changes the one open page, so each waits for the pass before it.
+// oxlint-disable eslint/no-await-in-loop
 for (const theme of ["light", "dark", "auto"]) {
 	await browser.evaluate(
 		`(() => { const select = document.querySelector('#mm-theme'); if (!(select instanceof HTMLSelectElement)) throw new Error('Theme select missing'); select.value = ${JSON.stringify(theme)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`,
 		true
 	);
-	await wait(100);
+	await delay(100);
 	const applied = await browser.evaluate<string>(
 		"document.querySelector('#mm-root')?.dataset.theme ?? ''"
 	);
 	assert(applied === theme, `Theme ${theme} was not applied`);
 }
+// oxlint-enable eslint/no-await-in-loop
 await browser.evaluate(
 	`(() => { const select = document.querySelector('#mm-theme'); if (!(select instanceof HTMLSelectElement)) throw new Error('Theme select missing'); select.value = 'dark'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`,
 	true
 );
-await wait(200);
+await delay(200);
 await browser.call("Page.reload", { ignoreCache: true });
 await waitForPage(browser.evaluate);
 const persistedTheme = await browser.evaluate<string>(

@@ -62,6 +62,8 @@ Open the fixture links in Chrome and verify detection, rendered GFM, Outline nav
 
 Bun is the required runtime and package manager. The repository intentionally contains `bun.lock` and no npm lockfile.
 
+<!-- the check, verify, build and package scripts from package.json, run with bun -->
+
 ```sh
 bun install
 bun run check
@@ -70,7 +72,7 @@ bun run build
 bun run package
 ```
 
-`bun run build` creates the unpacked extension in the ignored `dist/` directory. `bun run package` rebuilds it and creates `release/markdown-monroe-vX.Y.Z.zip`; generated builds and release artifacts are not committed.
+`bun run check` type-checks and runs Ultracite, which lints with Oxlint and checks formatting with Oxfmt. `bun run fix` formats the code and applies the fixes the linter can make itself. `bun run build` creates the unpacked extension in the ignored `dist/` directory. `bun run package` rebuilds it and creates `release/markdown-monroe-vX.Y.Z.zip`; generated builds and release artifacts are not committed.
 
 For repeatable browser checks, start the local fixture server:
 

@@ -1,49 +1,53 @@
 type StorageItems = Record<string, unknown>;
 
 interface StorageArea {
-	get(
+	get: (
 		keys: StorageItems,
 		callback?: (items?: StorageItems) => void
-	): Promise<StorageItems> | undefined;
-	set(items: StorageItems, callback?: () => void): Promise<void> | void;
+	) => Promise<StorageItems> | undefined;
+	set: (items: StorageItems, callback?: () => void) => Promise<void> | void;
 }
 
 interface ExtensionApi {
 	storage: { local: StorageArea };
-	runtime: { getURL(path: string): string; lastError?: { message?: string } };
+	runtime: {
+		getURL: (path: string) => string;
+		lastError?: { message?: string };
+	};
 }
 
 type GlobalWithChromeApi = typeof globalThis & {
 	chrome?: ExtensionApi;
 };
 
-function getExtensionApi(): ExtensionApi {
+const getExtensionApi = (): ExtensionApi => {
 	const api = (globalThis as GlobalWithChromeApi).chrome;
 	if (!api) {
 		throw new Error("Markdown Monroe extension APIs are unavailable");
 	}
 	return api;
-}
+};
 
-function storageError(): Error | undefined {
+const storageError = (): Error | undefined => {
 	const lastError = (globalThis as GlobalWithChromeApi).chrome?.runtime
 		.lastError;
 	if (!lastError) {
 		return undefined;
 	}
 	return new Error(lastError.message || "Storage request failed");
-}
+};
 
-function isStorageRecord(value: unknown): value is StorageItems {
-	return typeof value === "object" && value !== null;
-}
+const isStorageRecord = (value: unknown): value is StorageItems =>
+	typeof value === "object" && value !== null;
 
-function getStorageValue<T>(
+const getStorageValue = <T>(
 	area: StorageArea,
 	key: string,
 	fallback: T
-): Promise<T> {
-	return new Promise((resolve, reject) => {
+): Promise<T> =>
+	// chrome.storage reports through a callback, and only a promise built by hand can be settled from one.
+	// oxlint-disable-next-line promise/avoid-new
+	new Promise((resolve, reject) => {
 		let settled = false;
 		const succeed = (value: T) => {
 			if (settled) {
@@ -73,22 +77,27 @@ function getStorageValue<T>(
 		};
 
 		try {
+			// The callback form is used on purpose: it is how a read that ends with runtime.lastError or without items is seen.
+			// oxlint-disable-next-line promise/prefer-await-to-callbacks
 			const result = area.get({ [key]: fallback }, accept);
 			if (result && typeof result.then === "function") {
+				// Both handlers settle the promise built above, and an executor must not return.
+				// oxlint-disable-next-line promise/prefer-catch, promise/catch-or-return
 				result.then(accept, fail);
 			}
 		} catch (error) {
 			fail(error);
 		}
 	});
-}
 
-function setStorageValue(
+const setStorageValue = (
 	area: StorageArea,
 	key: string,
 	value: unknown
-): Promise<void> {
-	return new Promise((resolve, reject) => {
+): Promise<void> =>
+	// chrome.storage reports through a callback, and only a promise built by hand can be settled from one.
+	// oxlint-disable-next-line promise/avoid-new
+	new Promise((resolve, reject) => {
 		let settled = false;
 		const succeed = () => {
 			if (settled) {
@@ -106,6 +115,8 @@ function setStorageValue(
 		};
 
 		try {
+			// The callback form is used on purpose, for the same reason as in getStorageValue.
+			// oxlint-disable-next-line promise/prefer-await-to-callbacks
 			const result = area.set({ [key]: value }, () => {
 				const failure = storageError();
 				if (failure) {
@@ -115,15 +126,19 @@ function setStorageValue(
 				succeed();
 			});
 			if (result && typeof result.then === "function") {
+				// Both handlers settle the promise built above, and an executor must not return.
+				// oxlint-disable-next-line promise/prefer-catch, promise/catch-or-return
 				result.then(() => succeed(), fail);
 			}
 		} catch (error) {
 			fail(error);
 		}
 	});
-}
 
-export async function readPreference<T>(key: string, fallback: T): Promise<T> {
+export const readPreference = async <T>(
+	key: string,
+	fallback: T
+): Promise<T> => {
 	try {
 		return await getStorageValue(
 			getExtensionApi().storage.local,
@@ -133,15 +148,17 @@ export async function readPreference<T>(key: string, fallback: T): Promise<T> {
 	} catch {
 		return fallback;
 	}
-}
+};
 
 const preferenceWriteTails = new Map<string, Promise<void>>();
 
-export async function writePreference(
+export const writePreference = async (
 	key: string,
 	value: unknown
-): Promise<void> {
+): Promise<void> => {
 	const previous = preferenceWriteTails.get(key) ?? Promise.resolve();
+	// This handler writes storage and swallows its errors on purpose, so it has nothing to return.
+	// oxlint-disable-next-line promise/always-return
 	const write = previous.then(async () => {
 		try {
 			await setStorageValue(getExtensionApi().storage.local, key, value);
@@ -151,8 +168,7 @@ export async function writePreference(
 	});
 	preferenceWriteTails.set(key, write);
 	await write;
-}
+};
 
-export function extensionUrl(path: string): string {
-	return getExtensionApi().runtime.getURL(path);
-}
+export const extensionUrl = (path: string): string =>
+	getExtensionApi().runtime.getURL(path);
