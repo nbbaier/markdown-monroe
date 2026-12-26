@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fixtureRoot = resolve(
-	fileURLToPath(new URL("../fixtures", import.meta.url)),
+	fileURLToPath(new URL("../fixtures", import.meta.url))
 );
 const projectRoot = resolve(fixtureRoot, "..");
 const port = Number(process.env.MARKDOWN_MONROE_PORT ?? 4173);
@@ -58,12 +58,15 @@ const server = Bun.serve({
 	async fetch(request) {
 		const url = new URL(request.url);
 		const pathname = url.pathname === "/" ? "/index.html" : url.pathname;
-		if (pathname === "/viewer.html") return createViewerHarness();
+		if (pathname === "/viewer.html") {
+			return createViewerHarness();
+		}
 
 		const root = pathname.startsWith("/dist/") ? projectRoot : fixtureRoot;
 		const file = Bun.file(resolve(root, pathname.slice(1)));
-		if (!(await file.exists()))
+		if (!(await file.exists())) {
 			return new Response("Not found", { status: 404 });
+		}
 
 		return new Response(file, {
 			headers: {

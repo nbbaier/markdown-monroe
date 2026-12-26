@@ -4,7 +4,9 @@ import { createViewer } from "./viewer";
 
 async function init(): Promise<void> {
 	const markdown = detectMarkdownDocument();
-	if (!markdown) return;
+	if (!markdown) {
+		return;
+	}
 	await createViewer(markdown.raw);
 }
 

@@ -12,7 +12,7 @@ const isChromeVersion =
 
 if (!isChromeVersion) {
 	throw new Error(
-		"Usage: bun scripts/set-version.ts <major.minor.patch> (numeric parts must be 0-65535 and the version cannot be 0.0.0)",
+		"Usage: bun scripts/set-version.ts <major.minor.patch> (numeric parts must be 0-65535 and the version cannot be 0.0.0)"
 	);
 }
 

@@ -24,7 +24,7 @@ if (
 await mkdir(release, { recursive: true });
 const output = resolve(
 	release,
-	`markdown-monroe-v${manifestContents.version}.zip`,
+	`markdown-monroe-v${manifestContents.version}.zip`
 );
 await rm(output, { force: true });
 const result = Bun.spawnSync(["zip", "-qr", output, "."], { cwd: dist });

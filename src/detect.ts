@@ -1,7 +1,7 @@
-export type MarkdownDocument = {
+export interface MarkdownDocument {
 	raw: string;
 	mimeType: string;
-};
+}
 
 const MARKDOWN_MIME_TYPES = new Set([
 	"application/markdown",
@@ -21,11 +21,11 @@ function getMimeType(): string {
 }
 
 function isPlainTextDocument(): boolean {
-	const body = document.body;
+	const { body } = document;
 	return Boolean(
 		body &&
-			body.children.length === 1 &&
-			body.firstElementChild?.tagName.toLowerCase() === "pre",
+		body.children.length === 1 &&
+		body.firstElementChild?.tagName.toLowerCase() === "pre"
 	);
 }
 
@@ -56,7 +56,9 @@ export function detectMarkdownDocument(): MarkdownDocument | null {
 	}
 
 	const raw = getRawText();
-	if (!raw.trim()) return null;
+	if (!raw.trim()) {
+		return null;
+	}
 
 	const mimeType = getMimeType();
 	const isMarkdownMime = MARKDOWN_MIME_TYPES.has(mimeType);

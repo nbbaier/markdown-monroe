@@ -50,24 +50,24 @@ A denied storage write still leaves the on-screen theme ahead of the stored them
 
 ```json
 {
-  "id": "themePreference",
-  "initial": "idle",
-  "states": {
-    "idle": {
-      "on": {
-        "SELECT": { "target": "writing", "actions": "selectFirst" }
-      }
-    },
-    "writing": {
-      "on": {
-        "SELECT": { "actions": "selectPending" },
-        "FINISH_OLDEST": [
-          { "guard": "hasNewest", "actions": "rotateOldest" },
-          { "guard": "onlyOldest", "target": "idle", "actions": "finishOnly" }
-        ]
-      }
-    }
-  }
+	"id": "themePreference",
+	"initial": "idle",
+	"states": {
+		"idle": {
+			"on": {
+				"SELECT": { "target": "writing", "actions": "selectFirst" }
+			}
+		},
+		"writing": {
+			"on": {
+				"SELECT": { "actions": "selectPending" },
+				"FINISH_OLDEST": [
+					{ "guard": "hasNewest", "actions": "rotateOldest" },
+					{ "guard": "onlyOldest", "target": "idle", "actions": "finishOnly" }
+				]
+			}
+		}
+	}
 }
 ```
 
@@ -91,21 +91,21 @@ Bounds: one viewer, at most one in-flight write plus one pending selection, them
 
 ```json
 {
-  "id": "storageSettlement",
-  "initial": "pending",
-  "states": {
-    "pending": {
-      "on": {
-        "CALLBACK_OK": { "target": "saved" },
-        "CALLBACK_ERROR": { "target": "failed", "actions": "markFailed" },
-        "CALLBACK_THROW": { "target": "failed", "actions": "clearHung" },
-        "PROMISE_OK": { "target": "saved" },
-        "PROMISE_FAIL": { "target": "failed", "actions": "markFailed" }
-      }
-    },
-    "saved": { "type": "final" },
-    "failed": { "type": "final" }
-  }
+	"id": "storageSettlement",
+	"initial": "pending",
+	"states": {
+		"pending": {
+			"on": {
+				"CALLBACK_OK": { "target": "saved" },
+				"CALLBACK_ERROR": { "target": "failed", "actions": "markFailed" },
+				"CALLBACK_THROW": { "target": "failed", "actions": "clearHung" },
+				"PROMISE_OK": { "target": "saved" },
+				"PROMISE_FAIL": { "target": "failed", "actions": "markFailed" }
+			}
+		},
+		"saved": { "type": "final" },
+		"failed": { "type": "final" }
+	}
 }
 ```
 
@@ -130,7 +130,7 @@ Two phases for one document. Preview headings come from Marked plus the rendered
 
 **Reached before the fix.** The checker path `OPEN -> ALIEN -> HEADING` set `illegal` (`invariant:NoFoldInsideFence` broken; 6 states, 14 transitions). Through `createViewer`:
 
-- `` ```js `` closed by `~~~` folded `# Not a heading` and highlighted it as Markdown. Preview's only heading was `Real`.
+- ` ```js ` closed by `~~~` folded `# Not a heading` and highlighted it as Markdown. Preview's only heading was `Real`.
 - A four-backtick fence closed by a three-backtick line folded `# Inside`.
 - `  # Indented`, a setext title, `> # Quoted`, and `<h2>Html heading</h2>` were in the outline and had no fold.
 
@@ -140,23 +140,23 @@ The fence model does not by itself prove the setext, indent, quote, and HTML cas
 
 ```json
 {
-  "id": "fenceTracker",
-  "initial": "closed",
-  "states": {
-    "closed": {
-      "on": {
-        "OPEN": { "target": "inFence", "actions": "openFence" },
-        "HEADING": { "guard": "stillClosed" }
-      }
-    },
-    "inFence": {
-      "on": {
-        "ALIEN": {},
-        "CLOSE": { "target": "closed", "actions": "goodClose" },
-        "HEADING": {}
-      }
-    }
-  }
+	"id": "fenceTracker",
+	"initial": "closed",
+	"states": {
+		"closed": {
+			"on": {
+				"OPEN": { "target": "inFence", "actions": "openFence" },
+				"HEADING": { "guard": "stillClosed" }
+			}
+		},
+		"inFence": {
+			"on": {
+				"ALIEN": {},
+				"CLOSE": { "target": "closed", "actions": "goodClose" },
+				"HEADING": {}
+			}
+		}
+	}
 }
 ```
 
@@ -179,17 +179,17 @@ Rules: `artifacts/state-check/fence/Flow.rules.json`.
 
 ```json
 {
-  "id": "fragmentRestore",
-  "initial": "loading",
-  "states": {
-    "loading": {
-      "on": {
-        "OPEN_HASH": { "actions": "rememberHash" },
-        "MOUNT": { "target": "ready", "actions": "scrollToHash" }
-      }
-    },
-    "ready": { "type": "final" }
-  }
+	"id": "fragmentRestore",
+	"initial": "loading",
+	"states": {
+		"loading": {
+			"on": {
+				"OPEN_HASH": { "actions": "rememberHash" },
+				"MOUNT": { "target": "ready", "actions": "scrollToHash" }
+			}
+		},
+		"ready": { "type": "final" }
+	}
 }
 ```
 
@@ -213,16 +213,16 @@ Rules: `artifacts/state-check/fragment/Flow.rules.json`.
 
 ```json
 {
-  "id": "headingIdentity",
-  "initial": "counting",
-  "states": {
-    "counting": {
-      "on": {
-        "NEXT": { "guard": "canTake", "actions": "assignOrdinal" },
-        "STAY": {}
-      }
-    }
-  }
+	"id": "headingIdentity",
+	"initial": "counting",
+	"states": {
+		"counting": {
+			"on": {
+				"NEXT": { "guard": "canTake", "actions": "assignOrdinal" },
+				"STAY": {}
+			}
+		}
+	}
 }
 ```
 
@@ -246,19 +246,19 @@ The checker explored 6 states and 30 transitions. `PanelOnlyInPreviewWhenOpen`, 
 
 ```json
 {
-  "id": "readingSurface",
-  "initial": "showing",
-  "states": {
-    "showing": {
-      "on": {
-        "SHOW_CODE": { "actions": "showCode" },
-        "SHOW_RAW": { "actions": "showRaw" },
-        "SHOW_PREVIEW": { "actions": "showPreview" },
-        "TOGGLE_OUTLINE": { "actions": "toggleOutline" },
-        "CLOSE_OUTLINE": { "actions": "closeOutline" }
-      }
-    }
-  }
+	"id": "readingSurface",
+	"initial": "showing",
+	"states": {
+		"showing": {
+			"on": {
+				"SHOW_CODE": { "actions": "showCode" },
+				"SHOW_RAW": { "actions": "showRaw" },
+				"SHOW_PREVIEW": { "actions": "showPreview" },
+				"TOGGLE_OUTLINE": { "actions": "toggleOutline" },
+				"CLOSE_OUTLINE": { "actions": "closeOutline" }
+			}
+		}
+	}
 }
 ```
 

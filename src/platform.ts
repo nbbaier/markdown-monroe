@@ -1,17 +1,17 @@
 type StorageItems = Record<string, unknown>;
 
-type StorageArea = {
+interface StorageArea {
 	get(
 		keys: StorageItems,
-		callback?: (items?: StorageItems) => void,
+		callback?: (items?: StorageItems) => void
 	): Promise<StorageItems> | undefined;
 	set(items: StorageItems, callback?: () => void): Promise<void> | void;
-};
+}
 
-type ExtensionApi = {
+interface ExtensionApi {
 	storage: { local: StorageArea };
 	runtime: { getURL(path: string): string; lastError?: { message?: string } };
-};
+}
 
 type GlobalWithChromeApi = typeof globalThis & {
 	chrome?: ExtensionApi;
@@ -28,7 +28,9 @@ function getExtensionApi(): ExtensionApi {
 function storageError(): Error | undefined {
 	const lastError = (globalThis as GlobalWithChromeApi).chrome?.runtime
 		.lastError;
-	if (!lastError) return undefined;
+	if (!lastError) {
+		return undefined;
+	}
 	return new Error(lastError.message || "Storage request failed");
 }
 
@@ -39,17 +41,21 @@ function isStorageRecord(value: unknown): value is StorageItems {
 function getStorageValue<T>(
 	area: StorageArea,
 	key: string,
-	fallback: T,
+	fallback: T
 ): Promise<T> {
 	return new Promise((resolve, reject) => {
 		let settled = false;
 		const succeed = (value: T) => {
-			if (settled) return;
+			if (settled) {
+				return;
+			}
 			settled = true;
 			resolve(value);
 		};
 		const fail = (error: unknown) => {
-			if (settled) return;
+			if (settled) {
+				return;
+			}
 			settled = true;
 			reject(error);
 		};
@@ -80,17 +86,21 @@ function getStorageValue<T>(
 function setStorageValue(
 	area: StorageArea,
 	key: string,
-	value: unknown,
+	value: unknown
 ): Promise<void> {
 	return new Promise((resolve, reject) => {
 		let settled = false;
 		const succeed = () => {
-			if (settled) return;
+			if (settled) {
+				return;
+			}
 			settled = true;
 			resolve();
 		};
 		const fail = (error: unknown) => {
-			if (settled) return;
+			if (settled) {
+				return;
+			}
 			settled = true;
 			reject(error);
 		};
@@ -118,7 +128,7 @@ export async function readPreference<T>(key: string, fallback: T): Promise<T> {
 		return await getStorageValue(
 			getExtensionApi().storage.local,
 			key,
-			fallback,
+			fallback
 		);
 	} catch {
 		return fallback;
@@ -129,7 +139,7 @@ const preferenceWriteTails = new Map<string, Promise<void>>();
 
 export async function writePreference(
 	key: string,
-	value: unknown,
+	value: unknown
 ): Promise<void> {
 	const previous = preferenceWriteTails.get(key) ?? Promise.resolve();
 	const write = previous.then(async () => {

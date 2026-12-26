@@ -14,11 +14,9 @@ A clean, GitHub-style Markdown viewer for Chrome.
 
 ## Screenshots
 
-![Markdown Monroe Preview with Outline](docs/screenshots/readme-preview.jpeg)
-*Preview mode with GitHub-flavored Markdown and the document Outline.*
+![Markdown Monroe Preview with Outline](docs/screenshots/readme-preview.jpeg) _Preview mode with GitHub-flavored Markdown and the document Outline._
 
-![Markdown Monroe dark Code view](docs/screenshots/readme-code-dark.jpeg)
-*Dark Code mode with line numbers, syntax highlighting, and collapsible headings.*
+![Markdown Monroe dark Code view](docs/screenshots/readme-code-dark.jpeg) _Dark Code mode with line numbers, syntax highlighting, and collapsible headings._
 
 Markdown Monroe runs as a content script on all pages but only replaces a response when its MIME type is Markdown (`text/markdown`, `text/x-markdown`, or the corresponding `application/*` types). `text/plain` responses are replaced only when the body is a plain-text document containing recognizable Markdown syntax. Normal HTML documents are left alone.
 
@@ -48,19 +46,17 @@ Open the fixture links in Chrome and verify detection, rendered GFM, Outline nav
 
 `bun run verify:fixtures` uses JSDOM to exercise the detector and sanitizer in Bun. When headed Chrome is launched with a DevTools port, the repeatable Chrome smoke check can be run with `bun run smoke:chrome` (set `MARKDOWN_MONROE_CDP_PORT` and `MARKDOWN_MONROE_FIXTURE_ORIGIN` when they differ from `9222` and `http://127.0.0.1:4174`).
 
-## Planned Features 
+## Planned Features
 
 - Copy markdown to clipboard
 - Copy fenced copy block contents to clipboard
-- Handy keyboard shortcuts 
+- Handy keyboard shortcuts
 
 ## Notes and limitations
 
 - Firefox and other browsers are intentionally unsupported for now. Cross-browser support will require explicit browser-specific packaging and acceptance testing rather than relying on a shared manifest.
 - The detector intentionally does not replace arbitrary `text/plain` paragraphs because doing so would make ordinary plain-text pages surprising. Such responses need Markdown-shaped syntax or a Markdown MIME type.
 - Markdown parsing is provided by Marked with GFM enabled. Sanitization removes raw executable/embedded HTML; intentionally unsafe or unusual raw HTML may therefore render differently from the source.
-
-
 
 ## Development
 
@@ -88,7 +84,6 @@ It serves the fixtures at `http://localhost:4173/`:
 - `/unsafe.md` — malformed code and unsafe HTML/URL input
 - `/plain.txt` — Markdown-shaped `text/plain` detection
 - `/ordinary.html` — ordinary HTML that must remain untouched
-
 
 ## Releases
 

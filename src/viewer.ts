@@ -1,15 +1,14 @@
 import chevronDownIcon from "@primer/octicons/build/svg/chevron-down-12.svg?raw";
 import listUnorderedIcon from "@primer/octicons/build/svg/list-unordered-16.svg?raw";
 import xIcon from "@primer/octicons/build/svg/x-16.svg?raw";
+
 import {
-	type FormattedMarkdown,
-	type Heading,
 	highlightSourceLine,
 	listSourceHeadings,
 	prepareFormattedContent,
 	renderMarkdown,
-	type SourceHeading,
 } from "./markdown";
+import type { FormattedMarkdown, Heading, SourceHeading } from "./markdown";
 import { extensionUrl, readPreference, writePreference } from "./platform";
 
 type ViewMode = "preview" | "code" | "raw";
@@ -23,10 +22,12 @@ function isTheme(value: string): value is Theme {
 
 function requiredElement<T extends Element>(
 	root: ParentNode,
-	selector: string,
+	selector: string
 ): T {
 	const element = root.querySelector<T>(selector);
-	if (!element) throw new Error(`Viewer element not found: ${selector}`);
+	if (!element) {
+		throw new Error(`Viewer element not found: ${selector}`);
+	}
 	return element;
 }
 
@@ -86,7 +87,7 @@ function buildToc(list: HTMLOListElement, headings: Heading[]): void {
 		const item = document.createElement("li");
 		item.style.setProperty(
 			"--mm-heading-depth",
-			String(Math.max(0, heading.depth - 1)),
+			String(Math.max(0, heading.depth - 1))
 		);
 		const link = document.createElement("a");
 		link.href = `#${heading.id}`;
@@ -97,9 +98,11 @@ function buildToc(list: HTMLOListElement, headings: Heading[]): void {
 }
 
 function getSourceLines(raw: string): string[] {
-	const normalized = raw.replace(/\r\n?/g, "\n");
+	const normalized = raw.replaceAll(/\r\n?/g, "\n");
 	const lines = normalized.split("\n");
-	if (normalized.endsWith("\n")) lines.pop();
+	if (normalized.endsWith("\n")) {
+		lines.pop();
+	}
 	return lines.length > 0 ? lines : [""];
 }
 
@@ -116,29 +119,33 @@ function isNarrowScreen(): boolean {
 	return window.matchMedia?.("(max-width: 760px)").matches ?? false;
 }
 
-type CodeSection = {
+interface CodeSection {
 	button: HTMLButtonElement;
 	collapsed: boolean;
 	end: number;
 	start: number;
 	text: string;
-};
+}
 
 type FenceMarker = "`" | "~";
 
-type OpenFence = {
+interface OpenFence {
 	language: string;
 	length: number;
 	marker: FenceMarker;
-};
+}
 
 function readFenceLine(
-	line: string,
+	line: string
 ): { length: number; marker: FenceMarker; rest: string } | null {
 	const match = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
-	if (!match?.[2] || match[3] === undefined) return null;
+	if (!match?.[2] || match[3] === undefined) {
+		return null;
+	}
 	const marker: FenceMarker = match[2].startsWith("`") ? "`" : "~";
-	if (marker === "`" && match[3].includes("`")) return null;
+	if (marker === "`" && match[3].includes("`")) {
+		return null;
+	}
 	return { length: match[2].length, marker, rest: match[3] };
 }
 
@@ -148,7 +155,9 @@ function fenceLanguage(rest: string): string {
 
 function nextFence(open: OpenFence | null, line: string): OpenFence | null {
 	const fence = readFenceLine(line);
-	if (!fence) return open;
+	if (!fence) {
+		return open;
+	}
 	if (!open) {
 		return {
 			language: fenceLanguage(fence.rest),
@@ -164,8 +173,10 @@ function nextFence(open: OpenFence | null, line: string): OpenFence | null {
 }
 
 function scrollToLocationHash(): void {
-	const hash = window.location.hash;
-	if (hash.length < 2) return;
+	const { hash } = window.location;
+	if (hash.length < 2) {
+		return;
+	}
 	let id: string;
 	try {
 		id = decodeURIComponent(hash.slice(1));
@@ -186,7 +197,7 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 	const rows: HTMLElement[] = [];
 	const sections: CodeSection[] = [];
 	const headingByLine = new Map<number, SourceHeading>(
-		listSourceHeadings(raw).map((heading) => [heading.line, heading]),
+		listSourceHeadings(raw).map((heading) => [heading.line, heading])
 	);
 	let openFence: OpenFence | null = null;
 
@@ -228,7 +239,7 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 
 		code.innerHTML = highlightSourceLine(
 			line || " ",
-			openFence?.language ?? "markdown",
+			openFence?.language ?? "markdown"
 		);
 		openFence = nextFence(openFence, line);
 
@@ -241,7 +252,7 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 		const depth = Number(rows[section.start]?.dataset.headingDepth ?? 6);
 		const nextSection = sections.slice(sectionIndex + 1).find((candidate) => {
 			const candidateDepth = Number(
-				rows[candidate.start]?.dataset.headingDepth ?? 6,
+				rows[candidate.start]?.dataset.headingDepth ?? 6
 			);
 			return candidateDepth <= depth;
 		});
@@ -252,7 +263,7 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 		rows.forEach((row, index) => {
 			row.hidden = sections.some(
 				(section) =>
-					section.collapsed && index > section.start && index < section.end,
+					section.collapsed && index > section.start && index < section.end
 			);
 		});
 		sections.forEach((section) => {
@@ -260,7 +271,7 @@ function buildCodeView(container: HTMLElement, raw: string): void {
 			section.button.setAttribute("aria-expanded", String(!section.collapsed));
 			section.button.setAttribute(
 				"aria-label",
-				`${section.collapsed ? "Expand" : "Collapse"} ${section.text}`,
+				`${section.collapsed ? "Expand" : "Collapse"} ${section.text}`
 			);
 		});
 	};
@@ -280,7 +291,9 @@ function setView(root: HTMLElement, mode: ViewMode, tocOpen: boolean): void {
 	const toc = root.querySelector<HTMLElement>("#mm-toc");
 	const tocToggle = root.querySelector<HTMLButtonElement>("#mm-toc-toggle");
 	const tocBackdrop = root.querySelector<HTMLButtonElement>("#mm-toc-backdrop");
-	if (!preview || !code || !raw || !toc || !tocToggle || !tocBackdrop) return;
+	if (!preview || !code || !raw || !toc || !tocToggle || !tocBackdrop) {
+		return;
+	}
 
 	preview.hidden = mode !== "preview";
 	code.hidden = mode !== "code";
@@ -304,7 +317,9 @@ function setView(root: HTMLElement, mode: ViewMode, tocOpen: boolean): void {
 function renderToc(root: HTMLElement, formatted: FormattedMarkdown): void {
 	const tocList = root.querySelector<HTMLOListElement>("#mm-toc-list");
 	const tocToggle = root.querySelector<HTMLButtonElement>("#mm-toc-toggle");
-	if (!tocList || !tocToggle) return;
+	if (!tocList || !tocToggle) {
+		return;
+	}
 
 	buildToc(tocList, formatted.headings);
 	tocToggle.disabled = formatted.headings.length === 0;
@@ -319,7 +334,9 @@ export async function createViewer(raw: string): Promise<void> {
 	const head = document.createElement("head");
 	const body = document.createElement("body");
 	document.documentElement.replaceChildren(head, body);
-	if (originalTitle) document.title = originalTitle;
+	if (originalTitle) {
+		document.title = originalTitle;
+	}
 
 	const stylesheet = document.createElement("link");
 	stylesheet.rel = "stylesheet";
@@ -363,7 +380,9 @@ export async function createViewer(raw: string): Promise<void> {
 		.forEach((button) => {
 			button.addEventListener("click", () => {
 				const mode = button.dataset.view;
-				if (mode !== "preview" && mode !== "code" && mode !== "raw") return;
+				if (mode !== "preview" && mode !== "code" && mode !== "raw") {
+					return;
+				}
 				currentView = mode;
 				setView(root, currentView, tocOpen);
 			});
@@ -395,13 +414,16 @@ export async function createViewer(raw: string): Promise<void> {
 		});
 
 	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && currentView === "preview" && tocOpen)
+		if (event.key === "Escape" && currentView === "preview" && tocOpen) {
 			closeToc();
+		}
 	});
 
 	themeSelect.addEventListener("change", async () => {
 		const next = themeSelect.value;
-		if (!isTheme(next)) return;
+		if (!isTheme(next)) {
+			return;
+		}
 		root.dataset.theme = next;
 		await writePreference(THEME_KEY, next);
 	});

@@ -1,29 +1,30 @@
 import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/common";
-import { lexer, marked, type Token, type Tokens } from "marked";
+import { lexer, marked } from "marked";
+import type { Token, Tokens } from "marked";
 import { isMap, parseDocument, stringify } from "yaml";
 
-export type Heading = {
+export interface Heading {
 	depth: number;
 	id: string;
 	text: string;
-};
+}
 
-export type CodeBlock = {
+export interface CodeBlock {
 	language: string;
 	text: string;
-};
+}
 
-export type FormattedMarkdown = {
+export interface FormattedMarkdown {
 	headings: Heading[];
 	codeBlocks: CodeBlock[];
-};
+}
 
-export type SourceHeading = {
+export interface SourceHeading {
 	depth: number;
 	line: number;
 	text: string;
-};
+}
 
 const SAFE_MARKDOWN_OPTIONS = {
 	FORBID_TAGS: ["base", "embed", "form", "iframe", "object", "script", "style"],
@@ -32,9 +33,11 @@ const SAFE_MARKDOWN_OPTIONS = {
 function formatFrontmatter(raw: string): { body: string; html: string } {
 	const match =
 		/^\uFEFF?---[\t ]*\r?\n([\s\S]*?)^(?:---|\.\.\.)[\t ]*(?:\r?\n|$)/m.exec(
-			raw,
+			raw
 		);
-	if (match?.index !== 0) return { body: raw, html: "" };
+	if (match?.index !== 0) {
+		return { body: raw, html: "" };
+	}
 
 	try {
 		const metadata = parseDocument(match[1], { schema: "core" });
@@ -51,7 +54,9 @@ function formatFrontmatter(raw: string): { body: string; html: string } {
 			unknown
 		> | null;
 		const body = raw.slice(match[0].length);
-		if (!values || Object.keys(values).length === 0) return { body, html: "" };
+		if (!values || Object.keys(values).length === 0) {
+			return { body, html: "" };
+		}
 
 		const panel = document.createElement("section");
 		panel.className = "mm-frontmatter";
@@ -85,23 +90,27 @@ const NON_ELEMENT_HTML =
 function appendSourceHeading(
 	token: Token,
 	line: number,
-	headings: SourceHeading[],
+	headings: SourceHeading[]
 ): void {
 	if (token.type === "heading") {
 		const heading = token as Tokens.Heading;
 		headings.push({ depth: heading.depth, line, text: heading.text });
 		return;
 	}
-	if (token.type !== "html") return;
+	if (token.type !== "html") {
+		return;
+	}
 	// Blank out markup whose contents never become heading elements, keeping
 	// newlines so per-line offsets still match the source.
-	const markup = (token.raw ?? "").replace(NON_ELEMENT_HTML, (hidden) =>
-		hidden.replace(/[^\n]/g, " "),
+	const markup = (token.raw ?? "").replaceAll(NON_ELEMENT_HTML, (hidden) =>
+		hidden.replaceAll(/[^\n]/g, " ")
 	);
 	for (const [index, htmlLine] of markup.split("\n").entries()) {
 		const match = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(htmlLine);
-		if (!match?.[1] || match[2] === undefined) continue;
-		const text = match[2].replace(/<[^>]+>/g, "").trim() || "Section";
+		if (!match?.[1] || match[2] === undefined) {
+			continue;
+		}
+		const text = match[2].replaceAll(/<[^>]+>/g, "").trim() || "Section";
 		headings.push({
 			depth: Number(match[1]),
 			line: line + index,
@@ -120,7 +129,7 @@ function lineAt(text: string, offset: number): number {
 function collectSourceHeadings(
 	text: string,
 	tokens: Token[],
-	firstLine: number,
+	firstLine: number
 ): SourceHeading[] {
 	const headings: SourceHeading[] = [];
 	let cursor = 0;
@@ -143,8 +152,8 @@ function collectSourceHeadings(
 					...collectSourceHeadings(
 						item.text,
 						item.tokens,
-						firstLine + lineAt(text, itemStart),
-					),
+						firstLine + lineAt(text, itemStart)
+					)
 				);
 				itemCursor = itemStart + (item.raw?.length ?? 0);
 			}
@@ -155,14 +164,14 @@ function collectSourceHeadings(
 }
 
 export function listSourceHeadings(raw: string): SourceHeading[] {
-	const source = raw.replace(/\r\n?/g, "\n");
+	const source = raw.replaceAll(/\r\n?/g, "\n");
 	const { body } = formatFrontmatter(source);
 	const prefixLength = source.endsWith(body) ? source.length - body.length : 0;
 	const lineOffset = source.slice(0, prefixLength).split("\n").length - 1;
 	return collectSourceHeadings(
 		body,
 		lexer(body, { gfm: true }),
-		1 + lineOffset,
+		1 + lineOffset
 	);
 }
 
@@ -181,14 +190,14 @@ function slugify(text: string): string {
 	const slug = text
 		.toLocaleLowerCase()
 		.trim()
-		.replace(/[^\p{L}\p{N}]+/gu, "-")
-		.replace(/^-+|-+$/g, "");
+		.replaceAll(/[^\p{L}\p{N}]+/gu, "-")
+		.replaceAll(/^-+|-+$/g, "");
 	return slug || "section";
 }
 
 function getLanguage(code: HTMLElement): string {
-	const languageClass = Array.from(code.classList).find((name) =>
-		name.startsWith("language-"),
+	const languageClass = [...code.classList].find((name) =>
+		name.startsWith("language-")
 	);
 	return languageClass?.slice("language-".length) || "text";
 }
@@ -196,7 +205,7 @@ function getLanguage(code: HTMLElement): string {
 function highlightCode(
 	code: HTMLElement,
 	text: string,
-	language: string,
+	language: string
 ): void {
 	const highlighted =
 		language !== "text" && hljs.getLanguage(language)
@@ -221,7 +230,7 @@ function prepareCodeBlock(pre: HTMLPreElement, code: HTMLElement): CodeBlock {
 
 export function highlightSourceLine(
 	source: string,
-	language = "markdown",
+	language = "markdown"
 ): string {
 	const supportedLanguage = hljs.getLanguage(language) ? language : "plaintext";
 	return hljs.highlight(source, {
@@ -231,7 +240,7 @@ export function highlightSourceLine(
 }
 
 export function prepareFormattedContent(
-	container: HTMLElement,
+	container: HTMLElement
 ): FormattedMarkdown {
 	const headings: Heading[] = [];
 	const usedIds = new Map<string, number>();
@@ -255,7 +264,9 @@ export function prepareFormattedContent(
 	const codeBlocks: CodeBlock[] = [];
 	container.querySelectorAll<HTMLPreElement>("pre").forEach((pre) => {
 		const code = pre.querySelector<HTMLElement>(":scope > code");
-		if (!code || !pre.parentNode) return;
+		if (!code || !pre.parentNode) {
+			return;
+		}
 		codeBlocks.push(prepareCodeBlock(pre, code));
 	});
 
